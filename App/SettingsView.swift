@@ -21,7 +21,7 @@ struct SettingsView: View {
                     button("B long", $new.longB)
                 }
                 Section("Device") {
-                    Picker("Animation", selection: $new.animation) {
+                    Picker("Animation", selection: $new.animationMode) {
                         Text("Full").tag(UInt8(0))
                         Text("Minimal").tag(UInt8(1))
                         Text("None").tag(UInt8(2))

@@ -5,7 +5,7 @@ public struct DeviceSettings: Equatable {
     public static let buttonFunctions = ["None", "Next slot", "Previous slot", "Clone UID", "Battery",
                                          "Field generator", "Standalone disarm", "Standalone toggle",
                                          "Standalone action", "Standalone clear"]
-    public var animation: UInt8 = 0
+    public var animationMode: UInt8 = 0
     public var buttonA: UInt8 = 0, buttonB: UInt8 = 0, longA: UInt8 = 0, longB: UInt8 = 0
     public var pairing = false
     public var pairingKey = ""
@@ -20,7 +20,7 @@ public extension Client {
         let d = [UInt8](try await send(.getDeviceSettings).data)
         guard d.count >= 14, d[0] == DeviceSettings.version else { throw ClientError.badReply }
         var s = DeviceSettings()
-        (s.animation, s.buttonA, s.buttonB, s.longA, s.longB) = (d[1], d[2], d[3], d[4], d[5])
+        (s.animationMode, s.buttonA, s.buttonB, s.longA, s.longB) = (d[1], d[2], d[3], d[4], d[5])
         s.pairing = d[6] != 0
         s.pairingKey = String(decoding: d[7..<13], as: UTF8.self)
         s.sleepTimeout = d[13]
@@ -29,7 +29,7 @@ public extension Client {
 
     // writes only what changed, then saves to flash
     func apply(_ new: DeviceSettings, over old: DeviceSettings) async throws {
-        if new.animation != old.animation { _ = try await send(.setAnimationMode, Data([new.animation])) }
+        if new.animationMode != old.animationMode { _ = try await send(.setAnimationMode, Data([new.animationMode])) }
         let buttons: [(Cmd, Character, UInt8, UInt8)] = [
             (.setButtonConfig, "A", new.buttonA, old.buttonA),
             (.setButtonConfig, "B", new.buttonB, old.buttonB),
