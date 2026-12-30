@@ -1,0 +1,74 @@
+import Foundation
+
+public struct DeviceSettings: Equatable {
+    public static let version: UInt8 = 6
+    public static let buttonFunctions = ["None", "Next slot", "Previous slot", "Clone UID", "Battery",
+                                         "Field generator", "Standalone disarm", "Standalone toggle",
+                                         "Standalone action", "Standalone clear"]
+    public var animation: UInt8 = 0
+    public var buttonA: UInt8 = 0, buttonB: UInt8 = 0, longA: UInt8 = 0, longB: UInt8 = 0
+    public var pairing = false
+    public var pairingKey = ""
+    public var sleepTimeout: UInt8 = 0
+
+    public init() {}
+}
+
+@MainActor
+public extension Client {
+    func settings() async throws -> DeviceSettings {
+        let d = [UInt8](try await send(.getDeviceSettings).data)
+        guard d.count >= 14, d[0] == DeviceSettings.version else { throw ClientError.badReply }
+        var s = DeviceSettings()
+        (s.animation, s.buttonA, s.buttonB, s.longA, s.longB) = (d[1], d[2], d[3], d[4], d[5])
+        s.pairing = d[6] != 0
+        s.pairingKey = String(decoding: d[7..<13], as: UTF8.self)
+        s.sleepTimeout = d[13]
+        return s
+    }
+
+    // writes only what changed, then saves to flash
+    func apply(_ new: DeviceSettings, over old: DeviceSettings) async throws {
+        if new.animation != old.animation { _ = try await send(.setAnimationMode, Data([new.animation])) }
+        let buttons: [(Cmd, Character, UInt8, UInt8)] = [
+            (.setButtonConfig, "A", new.buttonA, old.buttonA),
+            (.setButtonConfig, "B", new.buttonB, old.buttonB),
+            (.setLongButtonConfig, "A", new.longA, old.longA),
+            (.setLongButtonConfig, "B", new.longB, old.longB),
+        ]
+        for (cmd, button, value, was) in buttons where value != was {
+            _ = try await send(cmd, Data([button.asciiValue!, value]))
+        }
+        if new.pairingKey != old.pairingKey {
+            let k = Array(new.pairingKey.utf8)
+            guard k.count == 6, k.allSatisfy({ (48...57).contains($0) }) else { throw ClientError.status(0x60) }
+            _ = try await send(.setPairingKey, Data(k))
+        }
+        if new.pairing != old.pairing { _ = try await send(.setPairingEnable, Data([new.pairing ? 1 : 0])) }
+        if new.sleepTimeout != old.sleepTimeout { _ = try await send(.setSleepTimeout, Data([new.sleepTimeout])) }
+        _ = try await send(.saveSettings)
+    }
+
+    func resetSettings() async throws { _ = try await send(.resetSettings) }
+    func deleteBonds() async throws { _ = try await send(.deleteBonds) }
+
+    func bleName() async throws -> String {
+        String(decoding: try await send(.getBleName).data.prefix { $0 != 0 }, as: UTF8.self)
+    }
+
+    func setBleName(_ name: String) async throws {
+        guard name.utf8.count <= 20 else { throw ClientError.status(0x60) }
+        _ = try await send(.setBleName, Data(name.utf8))
+    }
+
+    // 0.1 ppm units, big-endian int16
+    func xtalTrim() async throws -> Int16 {
+        let d = [UInt8](try await send(.getXtalTrim).data)
+        guard d.count >= 2 else { throw ClientError.badReply }
+        return Int16(bitPattern: UInt16(d[0]) << 8 | UInt16(d[1]))
+    }
+
+    func setXtalTrim(_ v: Int16) async throws {
+        _ = try await send(.setXtalTrim, Data(be16(UInt16(bitPattern: v))))
+    }
+}

@@ -9,14 +9,15 @@ Sign and install it with AltStore or Sideloadly.
 On a Mac: `brew install xcodegen && xcodegen && open ChameleonUltra.xcodeproj`
 
 ## Status
-Stage 1: connect, demo device, device info, slots (type, enable, nick, active),
-EM410x emu ID, scan HF14A / EM410x / HID Prox / Viking.
+- Stage 1: connect, demo device, device info, slots.
+- Stage 2: LF search, read and clone, T55xx read/write/wipe, Hitag2, EM4x05, LF emulation IDs,
+  anti-collision, MIFARE Classic and Ultralight/NTAG emulator memory, settings, HF 14A scan.
 
 ## Remaining, by SFOS page
 | Stage | Pages |
 |---|---|
-| 2 | LfScan (all protocols, T55xx), LfEmu, LfHitag2, Emulator, MfuNtag, Settings |
-| 3 | MfcDump, HfAttacks, Hf14a4, HfDes, HfExtras, CopyToSlot |
+| 2 (left over) | T55xx detect, LF ADC capture and sniff plot, LF crystal measure |
+| 3 | MfcDump, HfAttacks, Hf14a4, HfDes, HfExtras, CopyToSlot, rest of HfScan |
 | 4 | Passport, Rejsekort, Advanced, Standalone, Gdb, Logic, DebugLog |
 | 5 | FirmwareUpdate (BLE DFU), Pebble bridge (to be checked against iOS BLE limits) |
 

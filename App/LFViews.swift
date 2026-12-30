@@ -1,0 +1,290 @@
+import ChameleonKit
+import SwiftUI
+
+struct LFView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var result = ""
+
+    var body: some View {
+        List {
+            Section {
+                Button("Search all protocols") {
+                    result = "Searching"
+                    model.run {
+                        result = ""
+                        let r = try await model.client.searchLF()
+                        let p = LFProtocol.of(r.type)
+                        result = "\(TagType.name(r.type))  \(p?.format(r.id) ?? r.id.hex)"
+                    }
+                }
+                if !result.isEmpty { Mono(result) }
+            }
+            Section("Read and clone") {
+                ForEach(LFProtocol.all) { p in
+                    NavigationLink(p.name) { LFProtocolView(proto: p) }
+                }
+            }
+            Section("Chips") {
+                NavigationLink("T55xx") { T55View() }
+                NavigationLink("Hitag2") { Hitag2View() }
+                NavigationLink("EM4x05 / 4x69") { EM4x05View() }
+            }
+        }
+        .navigationTitle("LF")
+    }
+}
+
+struct LFProtocolView: View {
+    @EnvironmentObject var model: AppModel
+    let proto: LFProtocol
+    @State private var id = ""
+    @State private var status = ""
+    @State private var confirm = false
+    // HID and ioProx builders
+    @State private var format = "1"
+    @State private var version = "1"
+    @State private var fc = ""
+    @State private var cn = ""
+
+    var body: some View {
+        Form {
+            if proto.scan != nil {
+                Button("Read card") {
+                    act("Read") { id = proto.format(try await model.client.scanLF(proto)) }
+                }
+            }
+            Section(proto.isText ? "ID (\(proto.length) characters)" : "ID (\(proto.length) bytes hex)") {
+                HexField(title: "ID", text: $id)
+                if proto.id == 200, let d = proto.parse(id), let h = HIDProx(d) {
+                    Text("Format \(h.format)  FC \(h.fc)  CN \(h.cn)")
+                }
+            }
+            if proto.id == 200 || proto.id == 201 { builder }
+            Section {
+                if proto.write != nil {
+                    Button("Clone to T55xx") { confirm = true }.disabled(proto.parse(id) == nil)
+                }
+                if !status.isEmpty { Text(status) }
+            }
+        }
+        .navigationTitle(proto.name)
+        .confirmationDialog("Overwrite the card on the antenna?", isPresented: $confirm, titleVisibility: .visible) {
+            Button("Write", role: .destructive) {
+                guard let d = proto.parse(id) else { return }
+                act("Written") { try await model.client.clone(proto, d) }
+            }
+        }
+    }
+
+    private var builder: some View {
+        Section("Build from numbers") {
+            if proto.id == 200 {
+                TextField("Format", text: $format).keyboardType(.numberPad)
+            } else {
+                TextField("Version", text: $version).keyboardType(.numberPad)
+            }
+            TextField("Facility code", text: $fc).keyboardType(.numberPad)
+            TextField("Card number", text: $cn).keyboardType(.numberPad)
+            Button("Build ID") {
+                if proto.id == 200, let f = UInt8(format), let a = UInt32(fc), let b = UInt64(cn) {
+                    id = HIDProx(format: f, fc: a, cn: b).payload.hex
+                } else if proto.id == 201, let v = UInt8(version), let a = UInt8(fc), let b = UInt16(cn) {
+                    act("Built") { id = try await model.client.composeIoProx(version: v, fc: a, cn: b).hex }
+                } else {
+                    model.error = "Number out of range"
+                }
+            }
+        }
+    }
+
+    private func act(_ done: String, _ op: @escaping @MainActor () async throws -> Void) {
+        status = "Working"
+        model.run {
+            do {
+                try await op()
+                status = done
+            } catch {
+                status = ""
+                throw error
+            }
+        }
+    }
+}
+
+struct T55View: View {
+    @EnvironmentObject var model: AppModel
+    @State private var block = 0
+    @State private var rf: UInt8 = 32
+    @State private var page1 = false
+    @State private var biphase = false
+    @State private var password = ""
+    @State private var word = ""
+    @State private var q5 = false
+    @State private var out = ""
+    @State private var pending: (() -> Void)?
+
+    var body: some View {
+        Form {
+            Section("Address") {
+                Stepper("Block \(block)", value: $block, in: 0...(page1 ? 3 : 7))
+                Toggle("Page 1", isOn: $page1)
+                    .onChange(of: page1) { on in if on { block = min(block, 3) } }
+                HexField(title: "Password (4 bytes, optional)", text: $password)
+            }
+            Section("Read") {
+                Picker("Bit rate", selection: $rf) {
+                    ForEach([8, 16, 32, 40, 50, 64, 100, 128] as [UInt8], id: \.self) { Text("RF/\($0)").tag($0) }
+                }
+                Toggle("Biphase", isOn: $biphase)
+                Button("Read block") {
+                    guard let p = pwd() else { return }
+                    out = ""
+                    model.run {
+                        out = try await model.client.t55Read(block: UInt8(block), rfN: rf, password: p.value,
+                                                             page1: page1, biphase: biphase)
+                    }
+                }
+                if !out.isEmpty { Mono(out) }
+            }
+            Section("Write") {
+                HexField(title: "Data (4 bytes)", text: $word)
+                Button("Write block") {
+                    guard let p = pwd(), let w = model.bytes(word, 4) else { return }
+                    let value = w.reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
+                    pending = { run { try await model.client.t55Write(block: UInt8(block), word: value,
+                                                                      password: p.value, page1: page1) } }
+                }
+            }
+            Section("Wipe") {
+                Toggle("Q5/T5555", isOn: $q5)
+                Button("Wipe tag", role: .destructive) {
+                    guard let p = pwd() else { return }
+                    pending = { run { try await model.client.t55Wipe(password: p.value, q5: q5) } }
+                }
+            }
+        }
+        .navigationTitle("T55xx")
+        .confirmationDialog("Write to the card on the antenna?",
+                            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+                            titleVisibility: .visible) {
+            Button("Write", role: .destructive) { pending?() }
+        }
+    }
+
+    // nil on bad input; value is nil when the field is empty
+    private func pwd() -> (value: UInt32?, ok: Bool)? {
+        if password.isEmpty { return (nil, true) }
+        guard let d = model.bytes(password, 4) else { return nil }
+        return (d.reduce(UInt32(0)) { $0 << 8 | UInt32($1) }, true)
+    }
+
+    private func run(_ op: @escaping @MainActor () async throws -> Void) {
+        out = "Writing"
+        model.run {
+            do {
+                try await op()
+                out = "Done"
+            } catch {
+                out = ""
+                throw error
+            }
+        }
+    }
+}
+
+struct Hitag2View: View {
+    @EnvironmentObject var model: AppModel
+    @State private var password = "4D494B52"
+    @State private var key = "4F4E4D494B52"
+    @State private var nrar = ""
+    @State private var count = 8
+    @State private var both = false
+    @State private var lines: [String] = []
+    @State private var emu = ""
+
+    var body: some View {
+        Form {
+            Section("Read tag") {
+                HexField(title: "Password (4 bytes)", text: $password)
+                Button("Read with password") { read(.hitag2Read, password, 4) }
+                HexField(title: "Crypto key (6 bytes)", text: $key)
+                Button("Read with key") { read(.hitag2CryptoRead, key, 6) }
+                HexField(title: "nR aR (8 bytes)", text: $nrar)
+                Button("Replay nR aR") { read(.hitag2Crack, nrar, 8) }
+            }
+            Section("Nonces") {
+                Stepper("Count \(count)", value: $count, in: 1...255)
+                Button("Generate") {
+                    guard let k = model.bytes(key, 6) else { return }
+                    show { ["Generated \(try await model.client.hitag2GenNonces(key: k, count: UInt8(count)))"] }
+                }
+                Button("Show collected") { show { try await model.client.hitag2Nonces().map(\.hex) } }
+                Button("Clear", role: .destructive) {
+                    show {
+                        try await model.client.clearHitag2Nonces()
+                        return ["Cleared"]
+                    }
+                }
+            }
+            Section("Emulation (active slot, 32 bytes)") {
+                HexField(title: "Pages 0-7", text: $emu)
+                Button("Get") { model.run { emu = try await model.client.hitag2Emu().map(\.hex).joined() } }
+                Button("Set") {
+                    guard let d = model.bytes(emu, 32) else { return }
+                    show {
+                        try await model.client.setHitag2Emu(d)
+                        return ["Saved"]
+                    }
+                }
+            }
+            Section("Diagnostic") {
+                Toggle("Both edges", isOn: $both)
+                Button("Raw capture") {
+                    show { [try await model.client.hitag2RawCapture(bothEdges: both).map(String.init).joined(separator: " ")] }
+                }
+            }
+            Section("Result") {
+                ForEach(Array(lines.enumerated()), id: \.offset) { Mono($0.element) }
+            }
+        }
+        .navigationTitle("Hitag2")
+    }
+
+    private func read(_ cmd: Cmd, _ text: String, _ n: Int) {
+        guard let k = model.bytes(text, n) else { return }
+        show {
+            try await model.client.hitag2Read(cmd, k).enumerated().map { "Page \($0.offset)  \($0.element.hex)" }
+        }
+    }
+
+    private func show(_ op: @escaping @MainActor () async throws -> [String]) {
+        lines = []
+        model.run { lines = try await op() }
+    }
+}
+
+struct EM4x05View: View {
+    @EnvironmentObject var model: AppModel
+    @State private var password = "00000000"
+    @State private var tag: EM4x05?
+
+    var body: some View {
+        Form {
+            HexField(title: "Password (4 bytes)", text: $password)
+            Button("Read") {
+                guard let d = model.bytes(password, 4) else { return }
+                tag = nil
+                model.run {
+                    tag = try await model.client.em4x05(password: d.reduce(UInt32(0)) { $0 << 8 | UInt32($1) })
+                }
+            }
+            if let t = tag {
+                LabeledContent("Chip", value: t.is4x69 ? "EM4x69" : "EM4x05")
+                LabeledContent("Config", value: String(format: "%08X", t.config))
+                LabeledContent("UID", value: String(format: "%08X", t.uid))
+                if t.is4x69 { LabeledContent("UID high", value: String(format: "%08X", t.uidHi)) }
+            }
+        }
+        .navigationTitle("EM4x05")
+    }
+}

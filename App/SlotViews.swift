@@ -32,7 +32,6 @@ struct SlotDetailView: View {
     let index: Int
     @State private var hfNick = ""
     @State private var lfNick = ""
-    @State private var emID = ""
 
     var body: some View {
         Form {
@@ -43,18 +42,8 @@ struct SlotDetailView: View {
                 .disabled(index == model.active)
                 section("HF", .hf, s.hfType, s.hfEnabled, TagType.hf, $hfNick)
                 section("LF", .lf, s.lfType, s.lfEnabled, TagType.lf, $lfNick)
-                if index == model.active, (100...104).contains(s.lfType) {
-                    Section("EM410x ID (hex)") {
-                        hexField($emID)
-                        Button("Write to slot") {
-                            guard let id = Data(hex: emID), id.count == (s.lfType == 104 ? 13 : 5) else {
-                                model.error = "ID must be \(s.lfType == 104 ? 13 : 5) bytes"
-                                return
-                            }
-                            change { try await model.client.setEM410xEmuID(id) }
-                        }
-                    }
-                    .task { model.run { emID = try await model.client.em410xEmuID().hex } }
+                if index == model.active, let p = LFProtocol.of(s.lfType), p.set != nil {
+                    NavigationLink("Edit LF ID") { LFEmuView(proto: p) }
                 }
             }
         }
@@ -64,13 +53,6 @@ struct SlotDetailView: View {
             hfNick = s.hfNick
             lfNick = s.lfNick
         }
-    }
-
-    private func hexField(_ text: Binding<String>) -> some View {
-        TextField("ID", text: text)
-            .font(.body.monospaced())
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.characters)
     }
 
     private func section(_ title: String, _ sense: Sense, _ type: UInt16, _ on: Bool,

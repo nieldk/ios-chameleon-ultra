@@ -39,8 +39,6 @@ final class ClientTests: XCTestCase {
         XCTAssertTrue(s[2].hfEnabled)
         let tags = try await c.scanHF14A()
         XCTAssertEqual(tags.first?.uid.hex, "DEADBEEF")
-        let id = try await c.em410xEmuID()
-        XCTAssertEqual(id.hex, "DEADBEEF88")
     }
 
     func testTimeout() async {
@@ -56,5 +54,72 @@ final class ClientTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? ClientError, .timeout)
         }
+    }
+}
+
+@MainActor
+final class StageTwoTests: XCTestCase {
+    private func make() -> (Client, DemoTransport) {
+        let c = Client(), d = DemoTransport()
+        c.attach(d)
+        return (c, d)
+    }
+
+    func testCloneAndT55Payloads() async throws {
+        let (c, d) = make()
+        try await c.clone(LFProtocol.of(100)!, Data(hex: "DEADBEEF88")!)
+        XCTAssertEqual(d.log.last?.data.hex, "DEADBEEF8800000000202066665124364819920427")
+        try await c.t55Write(block: 1, word: 0x11223344, password: 0xAABBCCDD)
+        XCTAssertEqual(d.log.last?.data.hex, "011122334401AABBCCDD0000")
+        let bits = try await c.t55Read(block: 0, rfN: 32)
+        XCTAssertEqual(d.log.last?.data.hex, "0000000000000020000001014000")
+        XCTAssertEqual(bits.count, 32)
+    }
+
+    func testEveryProtocolRoundTrips() async throws {
+        let (c, _) = make()
+        for p in LFProtocol.all {
+            if p.scan != nil {
+                let id = try await c.scanLF(p)
+                XCTAssertEqual(id.count, p.length, p.name)
+            }
+            if p.set != nil {
+                let id = Data(repeating: 0x41, count: p.length)
+                try await c.setEmuID(p, id)
+                let back = try await c.emuID(p)
+                XCTAssertEqual(back, id, p.name)
+            }
+        }
+    }
+
+    func testHIDPayload() {
+        let h = HIDProx(format: 1, fc: 2, cn: 3)
+        XCTAssertEqual(h.payload.hex, "01000000020000000003000000")
+        XCTAssertEqual(HIDProx(h.payload), h)
+    }
+
+    func testSettings() async throws {
+        let (c, _) = make()
+        let old = try await c.settings()
+        var new = old
+        new.buttonB = 4
+        new.pairingKey = "654321"
+        try await c.apply(new, over: old)
+        let back = try await c.settings()
+        XCTAssertEqual(back, new)
+    }
+
+    func testEmulatorMemory() async throws {
+        let (c, _) = make()
+        try await c.mf1Write(block: 5, Data(repeating: 7, count: 16))
+        let blocks = try await c.mf1Read(count: 64)
+        XCTAssertEqual(blocks.count, 64)
+        XCTAssertEqual(blocks[5], Data(repeating: 7, count: 16))
+        let log = try await c.mf1DetectionLog()
+        XCTAssertEqual(log.first?.block, 3)
+        let pages = try await c.mfuPages()
+        XCTAssertEqual(pages.count, 45)
+        let a = try await c.antiColl()
+        XCTAssertEqual(a.uid.hex, "DEADBEEF")
     }
 }

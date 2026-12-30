@@ -94,17 +94,6 @@ public extension Client {
 
     func saveSlots() async throws { _ = try await send(.slotDataConfigSave) }
 
-    // active slot; reply may carry a 2-byte tag type prefix
-    func em410xEmuID() async throws -> Data {
-        let d = try await send(.em410xGetEmuID).data
-        return d.count == 7 || d.count == 15 ? Data(d.dropFirst(2)) : d
-    }
-
-    func setEM410xEmuID(_ id: Data) async throws {
-        _ = try await send(.em410xSetEmuID, id)
-        try await saveSlots()
-    }
-
     func setReaderMode(_ reader: Bool) async throws {
         _ = try await send(.changeDeviceMode, Data([reader ? 1 : 0]))
     }
@@ -125,27 +114,5 @@ public extension Client {
             i = a + 4 + atsLen
         }
         return tags
-    }
-
-    func scanEM410x() async throws -> (type: UInt16, id: Data) {
-        try await setReaderMode(true)
-        let d = [UInt8](try await send(.em410xScan, ok: [Status.lfOK]).data)
-        guard d.count >= 7 else { throw ClientError.badReply }
-        return (UInt16(d[0]) << 8 | UInt16(d[1]), Data(d.dropFirst(2)))
-    }
-
-    func scanViking() async throws -> Data {
-        try await setReaderMode(true)
-        return try await send(.vikingScan, ok: [Status.lfOK]).data
-    }
-
-    // format[1] fc[4] cn_hi[1] cn_lo[4] il[1] oem[2]
-    func scanHIDProx() async throws -> (format: Int, fc: UInt32, cn: UInt64) {
-        try await setReaderMode(true)
-        let d = [UInt8](try await send(.hidProxScan, Data([0]), ok: [Status.lfOK]).data)
-        guard d.count >= 13 else { throw ClientError.badReply }
-        let fc = d[1..<5].reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
-        let cn = d[5..<10].reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
-        return (Int(d[0]), fc, cn)
     }
 }

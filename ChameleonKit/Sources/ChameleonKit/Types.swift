@@ -11,6 +11,36 @@ public enum Cmd: UInt16 {
     case hf14aScan = 2000
     case em410xScan = 3000, hidProxScan = 3002, vikingScan = 3004
     case em410xSetEmuID = 5000, em410xGetEmuID = 5001
+
+    // LF
+    case em410xWrite = 3001, hidProxWrite = 3003, vikingWrite = 3005, electraWrite = 3006
+    case ioProxScan = 3010, ioProxWrite = 3011, ioProxCompose = 3013, pacScan = 3014, pacWrite = 3015
+    case t55Write = 3016, t55Read = 3017, idteckWrite = 3018, jablotronScan = 3019, jablotronWrite = 3020
+    case pyramidScan = 3021, paradoxScan = 3022, paradoxWrite = 3023, fdxbScan = 3024, fdxbWrite = 3025
+    case indalaScan = 3026, indalaWrite = 3027, em4x05Scan = 3030, lfSearch = 3033
+    case hitag2Read = 3034, hitag2CryptoRead = 3045, hitag2Raw = 3046, hitag2Crack = 3047, hitag2GenNonces = 3048
+    case hidProxSetEmuID = 5002, hidProxGetEmuID = 5003, vikingSetEmuID = 5004, vikingGetEmuID = 5005
+    case pacSetEmuID = 5006, pacGetEmuID = 5007, ioProxSetEmuID = 5008, ioProxGetEmuID = 5009
+    case jablotronSetEmuID = 5010, jablotronGetEmuID = 5011, idteckSetEmuID = 5012, idteckGetEmuID = 5013
+    case paradoxSetEmuID = 5014, paradoxGetEmuID = 5015, indalaSetEmuID = 5016, indalaGetEmuID = 5017
+    case hitag2SetEmu = 5018, hitag2GetEmu = 5019, hitag2GetNonces = 5020, hitag2ClearNonces = 5021
+    case fdxbSetEmuID = 5022, fdxbGetEmuID = 5023
+
+    // settings
+    case saveSettings = 1013, resetSettings = 1014, setAnimationMode = 1015
+    case setButtonConfig = 1027, setLongButtonConfig = 1029, setPairingKey = 1030, deleteBonds = 1032
+    case getDeviceSettings = 1034, setPairingEnable = 1037, setSleepTimeout = 1040
+    case getBleName = 1063, getXtalTrim = 1064, setXtalTrim = 1065, setBleName = 1068
+
+    // emulator memory
+    case mf1WriteBlock = 4000, setAntiColl = 4001, mf1SetDetection = 4004, mf1DetectionCount = 4005
+    case mf1DetectionLog = 4006, mf1ReadBlock = 4008, mf1GetConfig = 4009, mf1SetGen1a = 4011
+    case mf1SetGen2 = 4013, mf1SetBlockAntiColl = 4015, mf1SetWriteMode = 4017, getAntiColl = 4018
+    case mfuSetUidMagic = 4020, mfuReadPage = 4021, mfuWritePage = 4022, mfuGetVersion = 4023
+    case mfuSetVersion = 4024, mfuGetSignature = 4025, mfuSetSignature = 4026, mfuGetCounter = 4027
+    case mfuSetCounter = 4028, mfuResetAuth = 4029, mfuPageCount = 4030, mfuSetWriteMode = 4032
+    case mfuSetDetection = 4033, mfuDetectionCount = 4034, mfuDetectionLog = 4035, mfuGetConfig = 4037
+    case mf1SetFieldOffReset = 4038, mf1GetFieldOffReset = 4039, mf1GetPrng = 4040, mf1SetPrng = 4041
 }
 
 public enum Status {

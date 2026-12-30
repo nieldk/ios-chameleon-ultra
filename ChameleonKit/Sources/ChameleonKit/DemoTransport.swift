@@ -1,21 +1,36 @@
 import Foundation
 
-// offline device for the commands used so far
+// offline device with enough state for the UI
 @MainActor
 public final class DemoTransport: Transport {
     public var onReceive: ((Data) -> Void)?
+    public private(set) var log: [Frame] = []
     private var parser = FrameParser()
     private var active = 0
     private var slots = (0..<8).map { Slot(id: $0) }
-    private var emID = Data([0xDE, 0xAD, 0xBE, 0xEF, 0x88])
+    private var emu: [UInt16: Data] = [:]   // get command -> stored value
+    private var settings: [UInt8] = [6, 0, 1, 2, 3, 3, 0] + Array("123456".utf8) + [8]
+    private var mf1 = [UInt8](repeating: 0, count: 256 * 16)
+    private var mfu = [UInt8](repeating: 0, count: 45 * 4)
+    private var mf1Config: [UInt8] = [0, 0, 0, 0, 0]
 
     public init() {
         slots[0] = Slot(id: 0, hfType: 1001, lfType: 100, hfEnabled: true, lfEnabled: true,
                         hfNick: "Office", lfNick: "Garage")
+        for p in LFProtocol.all {
+            if let g = p.get { emu[g.rawValue] = Self.sample(p) }
+        }
+    }
+
+    static func sample(_ p: LFProtocol) -> Data {
+        if p.isText { return Data("CAFEBABE".utf8) }
+        if p.id == 200 { return HIDProx(format: 1, fc: 1, cn: 42).payload }
+        return Data((0..<p.length).map { UInt8($0 + 1) })
     }
 
     public func write(_ data: Data) {
         for f in parser.feed(data) {
+            log.append(f)
             let r = reply(f)
             Task { @MainActor [weak self] in self?.onReceive?(r.encoded) }
         }
@@ -26,8 +41,20 @@ public final class DemoTransport: Transport {
         func ok(_ b: [UInt8] = [], _ s: UInt16 = Status.success) -> Frame {
             Frame(command: f.command, status: s, data: Data(b))
         }
-        let i = Int(d.first ?? 0) & 7
         guard let cmd = Cmd(rawValue: f.command) else { return ok() }
+        let i = Int(d.first ?? 0) & 7
+
+        if let p = LFProtocol.all.first(where: { $0.scan == cmd }) {
+            let prefix = cmd == .em410xScan || cmd == .fdxbScan ? be16(p.id) : []
+            return ok(prefix + Array(Self.sample(p)), Status.lfOK)
+        }
+        if LFProtocol.all.contains(where: { $0.write == cmd }) { return ok([], Status.lfOK) }
+        if let p = LFProtocol.all.first(where: { $0.set == cmd }), let g = p.get {
+            emu[g.rawValue] = f.data
+            return ok()
+        }
+        if let v = emu[f.command] { return ok(Array(v)) }
+
         switch cmd {
         case .getAppVersion: return ok([2, 0])
         case .getGitVersion: return ok(Array("demo".utf8))
@@ -54,13 +81,59 @@ public final class DemoTransport: Transport {
         case .setSlotTagNick where d.count >= 2:
             let n = String(decoding: d.dropFirst(2), as: UTF8.self)
             if d[1] == Sense.hf.rawValue { slots[i].hfNick = n } else { slots[i].lfNick = n }
-        case .em410xGetEmuID: return ok(be16(100) + Array(emID))
-        case .em410xSetEmuID: emID = f.data
+
         case .hf14aScan:
             return ok([4, 0xDE, 0xAD, 0xBE, 0xEF, 0x04, 0x00, 0x08, 0], Status.hfOK)
-        case .em410xScan: return ok(be16(100) + Array(emID), Status.lfOK)
-        case .vikingScan: return ok([0xDE, 0xAD, 0xBE, 0xEF], Status.lfOK)
-        case .hidProxScan: return ok([1, 0, 0, 0, 1, 0, 0, 0, 0, 42, 0, 0, 0], Status.lfOK)
+        case .lfSearch: return ok(be16(100) + [0xDE, 0xAD, 0xBE, 0xEF, 0x88], Status.lfOK)
+        case .em4x05Scan: return ok(be32(0x00040000) + be32(0x12345678) + be32(0) + [0], Status.lfOK)
+        case .ioProxCompose: return ok(d + [UInt8](repeating: 0, count: 12))
+        case .t55Write: return ok([], Status.lfOK)
+        case .t55Read: return ok(be16(32) + [0x00, 0x08, 0x80, 0xE0], Status.lfOK)
+        case .hitag2Read, .hitag2CryptoRead, .hitag2Crack:
+            return ok((0..<32).map { UInt8($0) }, Status.lfOK)
+        case .hitag2GetEmu: return ok((0..<32).map { UInt8($0) })
+        case .hitag2GetNonces: return ok([1, 1, 2, 3, 4, 5, 6, 7, 8])
+        case .hitag2GenNonces: return ok([d.last ?? 0], Status.lfOK)
+        case .hitag2Raw: return ok([0, 0, 0, 0, 1, 3, 32, 48, 32], Status.lfOK)
+
+        case .getDeviceSettings: return ok(settings)
+        case .setAnimationMode where d.count == 1: settings[1] = d[0]
+        case .setButtonConfig where d.count == 2: settings[d[0] == 65 ? 2 : 3] = d[1]
+        case .setLongButtonConfig where d.count == 2: settings[d[0] == 65 ? 4 : 5] = d[1]
+        case .setPairingEnable where d.count == 1: settings[6] = d[0]
+        case .setPairingKey where d.count == 6: settings.replaceSubrange(7..<13, with: d)
+        case .setSleepTimeout where d.count == 1: settings[13] = d[0]
+        case .getBleName: return ok(Array("ChameleonUltra".utf8))
+        case .getXtalTrim: return ok([0, 0])
+
+        case .getAntiColl: return ok([4, 0xDE, 0xAD, 0xBE, 0xEF, 0x04, 0x00, 0x08, 0])
+        case .mf1GetConfig: return ok(mf1Config)
+        case .mf1SetDetection where d.count == 1: mf1Config[0] = d[0]
+        case .mf1SetGen1a where d.count == 1: mf1Config[1] = d[0]
+        case .mf1SetGen2 where d.count == 1: mf1Config[2] = d[0]
+        case .mf1SetBlockAntiColl where d.count == 1: mf1Config[3] = d[0]
+        case .mf1SetWriteMode where d.count == 1: mf1Config[4] = d[0]
+        case .mf1GetPrng, .mf1GetFieldOffReset: return ok([0])
+        case .mf1ReadBlock where d.count == 2:
+            let a = Int(d[0]) * 16, b = min(a + Int(d[1]) * 16, mf1.count)
+            return ok(Array(mf1[a..<b]))
+        case .mf1WriteBlock where d.count == 17:
+            let a = Int(d[0]) * 16
+            mf1.replaceSubrange(a..<(a + 16), with: d[1...])
+        case .mf1DetectionCount: return ok(be32(1))
+        case .mf1DetectionLog: return ok([3, 0] + [UInt8](repeating: 0xAA, count: 16))
+        case .mfuGetConfig: return ok([0, 0, 0])
+        case .mfuPageCount: return ok([45])
+        case .mfuReadPage where d.count == 2:
+            let a = Int(d[0]) * 4, b = min(a + Int(d[1]) * 4, mfu.count)
+            return ok(Array(mfu[a..<b]))
+        case .mfuWritePage where d.count == 6 && Int(d[0]) < 45:
+            mfu.replaceSubrange((Int(d[0]) * 4)..<(Int(d[0]) * 4 + 4), with: d[2...])
+        case .mfuGetVersion: return ok([0, 4, 4, 2, 1, 0, 0x0F, 3])
+        case .mfuGetSignature: return ok([UInt8](repeating: 0, count: 32))
+        case .mfuGetCounter: return ok([0, 0, 0, 0xBD])
+        case .mfuResetAuth: return ok([0])
+        case .mfuDetectionCount: return ok(be32(0))
         default: break
         }
         return ok()

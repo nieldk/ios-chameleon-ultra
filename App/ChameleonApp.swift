@@ -24,7 +24,9 @@ struct RootView: View {
                 TabView(selection: $tab) {
                     NavigationStack { DeviceView() }.tabItem { Label("Device", systemImage: "cpu") }.tag(0)
                     NavigationStack { SlotsView() }.tabItem { Label("Slots", systemImage: "square.grid.2x2") }.tag(1)
-                    NavigationStack { ScanView() }.tabItem { Label("Scan", systemImage: "wave.3.right") }.tag(2)
+                    NavigationStack { ScanView() }.tabItem { Label("HF", systemImage: "wave.3.right") }.tag(2)
+                    NavigationStack { LFView() }.tabItem { Label("LF", systemImage: "antenna.radiowaves.left.and.right") }.tag(3)
+                    NavigationStack { EmulatorView() }.tabItem { Label("Emulator", systemImage: "memorychip") }.tag(4)
                 }
             } else {
                 NavigationStack { ConnectView() }
@@ -76,6 +78,7 @@ struct DeviceView: View {
             LabeledContent("Git", value: model.info.git)
             LabeledContent("Chip ID", value: model.info.chipID)
             LabeledContent("Battery", value: "\(model.info.percent) % (\(model.info.millivolts) mV)")
+            NavigationLink("Settings") { SettingsView() }
             Button("Disconnect", role: .destructive) { model.disconnect() }
         }
         .navigationTitle("Device")
