@@ -1,0 +1,29 @@
+name: ChameleonUltra
+options:
+  bundleIdPrefix: dk.sec1
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  ChameleonKit:
+    path: ChameleonKit
+targets:
+  ChameleonUltra:
+    type: application
+    platform: iOS
+    sources: [App]
+    scheme: {}
+    dependencies:
+      - package: ChameleonKit
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Chameleon Ultra
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        NSBluetoothAlwaysUsageDescription: Connects to your Chameleon Ultra.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dk.sec1.chameleonultra
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
