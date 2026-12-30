@@ -16,19 +16,28 @@ struct ChameleonApp: App {
 
 struct RootView: View {
     @EnvironmentObject var model: AppModel
+    @State private var tab = 0
 
     var body: some View {
         Group {
             if model.connected {
-                TabView {
-                    NavigationStack { DeviceView() }.tabItem { Label("Device", systemImage: "cpu") }
-                    NavigationStack { SlotsView() }.tabItem { Label("Slots", systemImage: "square.grid.2x2") }
-                    NavigationStack { ScanView() }.tabItem { Label("Scan", systemImage: "wave.3.right") }
+                TabView(selection: $tab) {
+                    NavigationStack { DeviceView() }.tabItem { Label("Device", systemImage: "cpu") }.tag(0)
+                    NavigationStack { SlotsView() }.tabItem { Label("Slots", systemImage: "square.grid.2x2") }.tag(1)
+                    NavigationStack { ScanView() }.tabItem { Label("Scan", systemImage: "wave.3.right") }.tag(2)
                 }
             } else {
                 NavigationStack { ConnectView() }
             }
         }
+        #if DEBUG
+        // CI screenshots: -demo YES -tab N
+        .onAppear {
+            guard UserDefaults.standard.bool(forKey: "demo"), !model.connected else { return }
+            tab = UserDefaults.standard.integer(forKey: "tab")
+            model.startDemo()
+        }
+        #endif
         .alert("Error", isPresented: Binding(get: { model.error != nil },
                                              set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) {}

@@ -1,0 +1,37 @@
+name: screenshots
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/screenshots.yml]
+jobs:
+  shots:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for simulator
+        run: |
+          brew install xcodegen && xcodegen
+          xcodebuild -project ChameleonUltra.xcodeproj -scheme ChameleonUltra \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build build
+      - name: Capture
+        run: |
+          udid=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" build/Build/Products/Debug-iphonesimulator/ChameleonUltra.app
+          mkdir shots
+          shot() {
+            name=$1; shift
+            xcrun simctl launch --terminate-running-process "$udid" dk.sec1.chameleonultra "$@"
+            sleep 6
+            xcrun simctl io "$udid" screenshot "shots/$name.png"
+          }
+          sleep 20
+          shot connect
+          shot device -demo YES -tab 0
+          shot slots -demo YES -tab 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots
