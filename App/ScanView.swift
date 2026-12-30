@@ -34,6 +34,10 @@ struct ScanView: View {
                 NavigationLink("Raw 14A / Sniff") { Hf14ARawView() }
                 NavigationLink("Static Response (HF14A-4 / EMV)") { Hf14a4View() }
                 NavigationLink("MFU/NTAG (password-authed)") { MfuNtagView() }
+                NavigationLink("HF Extras (14B/ST25TA/ST25TB/DESFire)") { HfExtrasView() }
+                NavigationLink("Passport (ICAO 9303)") { PassportView() }
+                NavigationLink("Rejsekort") { RejsekortView() }
+                NavigationLink("Advanced / Standalone (GDB, Logic, DebugLog, …)") { AdvancedView() }
             }
         }
         .navigationTitle("HF")

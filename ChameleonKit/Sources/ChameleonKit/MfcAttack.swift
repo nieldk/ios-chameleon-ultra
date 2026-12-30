@@ -193,29 +193,29 @@ extension Client {
 
     public func hf14a4SetAntiColl(uid: Data, atqa: Data, sak: UInt8, ats: Data) async throws {
         let d = Data([UInt8(uid.count)]) + uid + atqa + Data([sak, UInt8(ats.count)]) + ats
-        _ = try await send(.hf14a4SetAntiColl, d, ok: [Status.hfOK])
+        _ = try await send(.hf14a4SetAntiColl, d, ok: [Status.success])
     }
 
     public func hf14a4AddStaticResponse(cmd: Data, resp: Data) async throws {
         let d = Data([UInt8(cmd.count)]) + cmd + Data(be16(UInt16(resp.count))) + resp
-        _ = try await send(.hf14a4StaticResp, d, ok: [Status.hfOK])
+        _ = try await send(.hf14a4StaticResp, d, ok: [Status.success])
     }
 
     public func hf14a4ClearStaticResponses() async throws {
-        _ = try await send(.hf14a4StaticResp, Data([0]), ok: [Status.hfOK])
+        _ = try await send(.hf14a4StaticResp, Data([0]), ok: [Status.success])
     }
 
     public struct StaticRespInfo: Sendable { public let flashCount: Int, flashBytes: Int, ramCount: Int, ramBytes: Int }
 
     public func hf14a4StaticRespInfo() async throws -> StaticRespInfo {
-        let r = try await send(.hf14a4StaticRespInfo, Data(), ok: [Status.hfOK])
+        let r = try await send(.hf14a4StaticRespInfo, Data(), ok: [Status.success])
         guard r.data.count >= 6 else { throw ClientError.badReply }
         return StaticRespInfo(flashCount: Int(r.data[0]), flashBytes: Int(UInt16(r.data[1]) << 8 | UInt16(r.data[2])),
                                ramCount: Int(r.data[3]), ramBytes: Int(UInt16(r.data[4]) << 8 | UInt16(r.data[5])))
     }
 
     public func hf14a4DumpStaticResponses() async throws -> [(cmd: Data, resp: Data)] {
-        let r = try await send(.hf14a4StaticRespDump, Data(), ok: [Status.hfOK])
+        let r = try await send(.hf14a4StaticRespDump, Data(), ok: [Status.success])
         guard r.data.count >= 1 else { return [] }
         var out: [(Data, Data)] = []; var o = 1
         for _ in 0..<Int(r.data[0]) {

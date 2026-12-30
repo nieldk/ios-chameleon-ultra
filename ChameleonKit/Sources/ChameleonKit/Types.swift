@@ -48,6 +48,18 @@ public enum Cmd: UInt16 {
     case mf1HardNestedAcquire = 2013, mf1CheckKeysOnBlock = 2015
     case mf0UlcAuth = 2018, mf0UlcRead = 2019, hf14aSniff = 2020, mf0UlcWrite = 2021, mf0UlcSetKey = 2022
     case hf14bScan = 2024, lfSniff = 3031
+    case st25tbScan = 2025, hf14bCtsDump = 2026, hf14b4ReaderApdu = 2027
+    case hf14b4EmrtdBac = 2029, hf14b4EmrtdPace = 2030, hf14b4EmrtdSm = 2032
+    case st25taGetInfo = 4055, st25taReadNdef = 4056, st25taWriteNdef = 4047, st25taSetConfig = 4048
+    case st25tbSetEmuData = 4053, st25tbGetEmuData = 4054
+    case desfireSetCredential = 6006, desfireGetCredential = 6007, desfireGetInfo = 6008
+    case desfireFactoryBlank = 6009, desfireGetStats = 6011
+    case desfireReaderAuthIso7816 = 6012, desfireReaderGetVersion = 6013
+    case standaloneGetMode = 7000, standaloneSetMode = 7001, standaloneGetConfig = 7002
+    case standaloneSetConfig = 7003, standaloneGetResult = 7004, standaloneClearResult = 7005
+    case standaloneTrigger = 7006, standaloneGetSizes = 7007, standaloneRelayDiag = 7008
+    case standaloneDisarm = 7009, standaloneGetAvailable = 7011, standaloneGetResultFor = 7012
+    case standaloneClearResultFor = 7013, standaloneGetStatus = 7014, standaloneEsbInjectLoad = 7015
     case hf14a4ApduRecv = 6000, hf14a4ApduSend = 6001, hf14a4SetAntiColl = 6002
     case hf14a4StaticResp = 6003, hf14a4ReaderApdu = 6004, hf14a4EmvScan = 6005
     case hf14a4StaticRespInfo = 6014, hf14a4StaticRespDump = 6015
