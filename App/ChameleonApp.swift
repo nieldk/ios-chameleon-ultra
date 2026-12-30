@@ -80,6 +80,7 @@ struct DeviceView: View {
             LabeledContent("Battery", value: "\(model.info.percent) % (\(model.info.millivolts) mV)")
             NavigationLink("Settings") { SettingsView() }
             NavigationLink("Firmware Update") { FirmwareUpdateView() }
+            NavigationLink("Pebble Bridge") { PebbleBridgeView(bridge: model.pebbleBridge) }
             Button("Disconnect", role: .destructive) { model.disconnect() }
         }
         .navigationTitle("Device")

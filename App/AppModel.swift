@@ -6,6 +6,7 @@ final class AppModel: ObservableObject {
     let client = Client()
     let ble = BLETransport()
     private var demo: DemoTransport?
+    lazy var pebbleBridge = PebbleBridge(model: self)
 
     @Published var connected = false
     @Published var name = ""

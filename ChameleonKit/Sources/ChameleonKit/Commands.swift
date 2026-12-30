@@ -98,6 +98,13 @@ public extension Client {
         _ = try await send(.changeDeviceMode, Data([reader ? 1 : 0]))
     }
 
+    /// true = reader mode, false = tag/emulation mode
+    func getDeviceMode() async throws -> Bool {
+        let r = try await send(.getDeviceMode, ok: [Status.success])
+        guard let b = r.data.first else { throw ClientError.badReply }
+        return b != 0
+    }
+
     func scanHF14A() async throws -> [HF14ATag] {
         try await setReaderMode(true)
         let d = [UInt8](try await send(.hf14aScan, ok: [Status.hfOK]).data)
