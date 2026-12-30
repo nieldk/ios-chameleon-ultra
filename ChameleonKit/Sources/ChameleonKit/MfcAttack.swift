@@ -30,14 +30,14 @@ extension Client {
     /// 0 = static, 1 = weak (hardnested feasible), 2 = hard (random)
     public func mf1DetectPrng() async throws -> UInt8 {
         let r = try await send(.mf1DetectPrng, Data(), ok: [Status.hfOK])
-        guard r.data.count >= 1 else { throw ClientError.malformed }
+        guard r.data.count >= 1 else { throw ClientError.badReply }
         return r.data[0]
     }
 
     public func mf1DarksideAcquire(block: UInt8, type: MfcKeyType, firstRecover: Bool, syncMax: UInt8) async throws -> (DarksideStatus, DarksideResult?) {
         var d = Data([type.rawValue, block, firstRecover ? 1 : 0, syncMax])
         let r = try await send(.mf1DarksideAcquire, d, timeout: Double(syncMax) * 10 + 5, ok: [Status.hfOK])
-        guard r.data.count >= 1 else { throw ClientError.malformed }
+        guard r.data.count >= 1 else { throw ClientError.badReply }
         let status = DarksideStatus(rawValue: r.data[0]) ?? .tagChanged
         guard status == .ok, r.data.count >= 33 else { return (status, nil) }
         var o = 1
@@ -50,7 +50,7 @@ extension Client {
     public func mf1DetectNtDist(blockKnown: UInt8, typeKnown: MfcKeyType, keyKnown: Data) async throws -> (uid: UInt32, dist: UInt32) {
         let d = Data([typeKnown.rawValue, blockKnown]) + keyKnown
         let r = try await send(.mf1DetectNtDist, d, ok: [Status.hfOK])
-        guard r.data.count >= 8 else { throw ClientError.malformed }
+        guard r.data.count >= 8 else { throw ClientError.badReply }
         return (be32(r.data, 0), be32(r.data, 4))
     }
 
@@ -69,7 +69,7 @@ extension Client {
     public func mf1StaticNestedAcquire(blockKnown: UInt8, typeKnown: MfcKeyType, keyKnown: Data, blockTarget: UInt8, typeTarget: MfcKeyType) async throws -> (uid: UInt32, nts: [(nt: UInt32, ntEnc: UInt32)]) {
         let d = Data([typeKnown.rawValue, blockKnown]) + keyKnown + Data([typeTarget.rawValue, blockTarget])
         let r = try await send(.mf1StaticNestedAcquire, d, ok: [Status.hfOK])
-        guard r.data.count >= 4 else { throw ClientError.malformed }
+        guard r.data.count >= 4 else { throw ClientError.badReply }
         let uid = be32(r.data, 0)
         var nts: [(UInt32, UInt32)] = []
         var o = 4
@@ -96,13 +96,13 @@ extension Client {
     }
 
     public func mf1WriteOneBlock(block: UInt8, type: MfcKeyType, key: Data, blockData: Data) async throws {
-        guard blockData.count == 16 else { throw ClientError.malformed }
+        guard blockData.count == 16 else { throw ClientError.badReply }
         let d = Data([type.rawValue, block]) + key + blockData
         _ = try await send(.mf1WriteOneBlock, d, ok: [Status.hfOK])
     }
 
     public func mf1CheckKeysOnBlock(block: UInt8, type: MfcKeyType, keys: [Data]) async throws -> Data? {
-        guard (1...83).contains(keys.count), keys.allSatisfy({ $0.count == 6 }) else { throw ClientError.malformed }
+        guard (1...83).contains(keys.count), keys.allSatisfy({ $0.count == 6 }) else { throw ClientError.badReply }
         let d = Data([block, type.rawValue, UInt8(keys.count)]) + keys.reduce(Data(), +)
         let r = try await send(.mf1CheckKeysOnBlock, d, timeout: 10, ok: [Status.hfOK])
         guard r.status == Status.hfOK, r.data.count == 7, r.data[0] != 0 else { return nil }
@@ -111,7 +111,7 @@ extension Client {
 
     /// mask: 10 bytes, one bit per (sector, key type) slot, MSB-first across 80 bits.
     public func mf1CheckKeysOfSectors(mask: Data, keys: [Data]) async throws -> [MfcKeyFound] {
-        guard mask.count == 10, (1...83).contains(keys.count) else { throw ClientError.malformed }
+        guard mask.count == 10, (1...83).contains(keys.count) else { throw ClientError.badReply }
         let d = mask + keys.reduce(Data(), +)
         let r = try await send(.mf1CheckKeysOfSectors, d, timeout: Double(keys.count) * 2 + 5, ok: [Status.hfOK])
         guard r.data.count == 490 else { return [] }
@@ -135,7 +135,7 @@ extension Client {
     // MARK: Ultralight / NTAG password auth (separate from the UID-reuse auth in Commands.swift)
 
     public func mf0UlcAuth(key16: Data) async throws -> Bool {
-        guard key16.count == 16 else { throw ClientError.malformed }
+        guard key16.count == 16 else { throw ClientError.badReply }
         let r = try await send(.mf0UlcAuth, key16, ok: [Status.hfOK, 0x06])
         return r.status == Status.hfOK
     }
@@ -146,7 +146,7 @@ extension Client {
     }
 
     public func mf0UlcWrite(key16: Data, page: UInt8, page4: Data) async throws {
-        guard page4.count == 4 else { throw ClientError.malformed }
+        guard page4.count == 4 else { throw ClientError.badReply }
         _ = try await send(.mf0UlcWrite, key16 + Data([page]) + page4, ok: [Status.hfOK])
     }
 
@@ -209,7 +209,7 @@ extension Client {
 
     public func hf14a4StaticRespInfo() async throws -> StaticRespInfo {
         let r = try await send(.hf14a4StaticRespInfo, Data(), ok: [Status.hfOK])
-        guard r.data.count >= 6 else { throw ClientError.malformed }
+        guard r.data.count >= 6 else { throw ClientError.badReply }
         return StaticRespInfo(flashCount: Int(r.data[0]), flashBytes: Int(UInt16(r.data[1]) << 8 | UInt16(r.data[2])),
                                ramCount: Int(r.data[3]), ramBytes: Int(UInt16(r.data[4]) << 8 | UInt16(r.data[5])))
     }
@@ -237,7 +237,7 @@ extension Client {
 
     public func hf14bScan() async throws -> (atqb: Data, attrib: UInt8?) {
         let r = try await send(.hf14bScan, Data(), ok: [Status.hfOK])
-        guard r.data.count >= 1 else { throw ClientError.malformed }
+        guard r.data.count >= 1 else { throw ClientError.badReply }
         let len = Int(r.data[0])
         let atqb = r.data[1..<(1 + len)]
         let attrib = r.data.count > 1 + len ? r.data[1 + len] : nil
