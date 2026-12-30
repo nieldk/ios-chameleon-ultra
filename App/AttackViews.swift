@@ -1,0 +1,192 @@
+import SwiftUI
+import ChameleonKit
+
+// MARK: - MIFARE Classic reader attacks (MfcDump / check-keys / darkside)
+
+struct HfAttacksView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var blockHex = "04"
+    @State private var keyHex = "FFFFFFFFFF"
+    @State private var keyType: MfcKeyType = .a
+    @State private var output = ""
+    @State private var prng: String?
+    @State private var dump: [String] = []
+
+    var body: some View {
+        Form {
+            Section("Target block") {
+                HexField(title: "Block (1 byte hex)", text: $blockHex)
+                Picker("Key type", selection: $keyType) {
+                    Text("A").tag(MfcKeyType.a); Text("B").tag(MfcKeyType.b)
+                }.pickerStyle(.segmented)
+                HexField(title: "Key (6 bytes hex)", text: $keyHex)
+            }
+            Section("PRNG / support") {
+                Button("Detect PRNG") {
+                    model.run {
+                        let p = try await self.model.client.mf1DetectPrng()
+                        self.prng = Self.prngText(p)
+                    }
+                }
+                if let prng { Text(prng).font(.footnote).foregroundStyle(.secondary) }
+            }
+            Section("Single block") {
+                Button("Read block") {
+                    model.run {
+                        guard let b = model.bytes(blockHex, 1), let k = model.bytes(keyHex, 6) else { return }
+                        let d = try await model.client.mf1ReadOneBlock(block: b[0], type: keyType, key: k)
+                        output = d.hex
+                    }
+                }
+                Button("Check key on block") {
+                    model.run {
+                        guard let b = model.bytes(blockHex, 1), let k = model.bytes(keyHex, 6) else { return }
+                        let found = try await model.client.mf1CheckKeysOnBlock(block: b[0], type: keyType, keys: [k])
+                        output = found.map { "found: \($0.hex)" } ?? "not found"
+                    }
+                }
+                if !output.isEmpty { Mono(output) }
+            }
+            Section("Darkside (static/weak PRNG only)") {
+                Button("Run darkside acquire") {
+                    model.run {
+                        guard let b = model.bytes(blockHex, 1) else { return }
+                        let (status, r) = try await model.client.mf1DarksideAcquire(block: b[0], type: keyType, firstRecover: true, syncMax: 30)
+                        output = r.map { "uid=\(String($0.uid, radix: 16)) nt1=\(String($0.nt1, radix: 16))" } ?? "status: \(status)"
+                    }
+                }
+            }
+            Section("Quick dump (blocks 0–3 with current key)") {
+                Button("Dump sector 0") {
+                    model.run {
+                        guard let k = model.bytes(keyHex, 6) else { return }
+                        var rows: [String] = []
+                        for b in 0...3 {
+                            if let d = try? await model.client.mf1ReadOneBlock(block: UInt8(b), type: keyType, key: k) {
+                                rows.append("[\(b)] \(d.hex)")
+                            } else {
+                                rows.append("[\(b)] — auth failed —")
+                            }
+                        }
+                        dump = rows
+                    }
+                }
+                ForEach(dump, id: \.self) { Text($0).font(.system(.caption, design: .monospaced)) }
+            }
+        }
+        .navigationTitle("MFC Attacks")
+    }
+
+    static func prngText(_ p: UInt8) -> String {
+        switch p {
+        case 0: return "static (darkside works)"
+        case 1: return "weak (hardnested works)"
+        case 2: return "hard / random (nested only, with a known key)"
+        default: return "unknown (\(p))"
+        }
+    }
+}
+
+// MARK: - Raw 14A / sniffing
+
+struct Hf14ARawView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var dataHex = "3000"
+    @State private var bitlenText = ""
+    @State private var opts = Client.Raw14AOptions()
+    @State private var output = ""
+
+    var body: some View {
+        Form {
+            Section("Frame") {
+                HexField(title: "Data (hex)", text: $dataHex)
+                TextField("Bit length (blank = byte count × 8)", text: $bitlenText)
+                    #if os(iOS)
+                    .keyboardType(.numberPad)
+                    #endif
+            }
+            Section("Flags") {
+                Toggle("Activate RF field", isOn: $opts.activateField)
+                Toggle("Wait for response", isOn: $opts.waitResponse)
+                Toggle("Append CRC", isOn: $opts.appendCrc)
+                Toggle("Auto-select tag", isOn: $opts.autoSelect)
+                Toggle("Keep RF field on", isOn: $opts.keepField)
+                Toggle("Check response CRC", isOn: $opts.checkResponseCrc)
+            }
+            Section {
+                Button("Send raw frame") {
+                    model.run {
+                        guard let d = Data(hex: dataHex) else { model.error = "Bad hex"; return }
+                        let bits = Int(bitlenText)
+                        output = try await model.client.hf14aRaw(opts, data: d, bitlen: bits).hex
+                    }
+                }
+                if !output.isEmpty { Mono(output) }
+            }
+            Section("Sniffing") {
+                Button("Sniff HF14A for 5s") {
+                    model.run { output = try await model.client.hf14aSniff(timeoutMs: 5000).hex }
+                }
+                Button("Sniff LF for 2s") {
+                    model.run { output = try await model.client.lfSniff(timeoutMs: 2000).hex }
+                }
+            }
+        }
+        .navigationTitle("Raw 14A / Sniff")
+    }
+}
+
+// MARK: - HF14A-4 emulated-tag helpers (static response table, EMV capture)
+
+struct Hf14a4View: View {
+    @EnvironmentObject var model: AppModel
+    @State private var cmdHex = "00A40400"
+    @State private var respHex = "9000"
+    @State private var info: Client.StaticRespInfo?
+    @State private var table: [(cmd: Data, resp: Data)] = []
+    @State private var emvOutput = ""
+
+    var body: some View {
+        Form {
+            Section("Static command/response pairs") {
+                HexField(title: "APDU/command (hex)", text: $cmdHex)
+                HexField(title: "Response (hex)", text: $respHex)
+                Button("Add pair") {
+                    model.run {
+                        guard let c = Data(hex: cmdHex), let r = Data(hex: respHex) else { model.error = "Bad hex"; return }
+                        try await model.client.hf14a4AddStaticResponse(cmd: c, resp: r)
+                        try await refresh()
+                    }
+                }
+                Button("Clear all", role: .destructive) {
+                    model.run { try await model.client.hf14a4ClearStaticResponses(); try await refresh() }
+                }
+            }
+            if let info {
+                Section("Storage") {
+                    Text("Flash: \(info.flashCount) pairs, \(info.flashBytes) bytes")
+                    Text("RAM: \(info.ramCount) pairs, \(info.ramBytes) bytes")
+                }
+            }
+            Section("Table") {
+                ForEach(Array(table.enumerated()), id: \.offset) { _, p in
+                    Text("\(p.cmd.hex) → \(p.resp.hex)").font(.system(.caption, design: .monospaced))
+                }
+                Button("Refresh") { model.run { try await refresh() } }
+            }
+            Section("EMV static capture (read a real card once)") {
+                Button("Scan EMV card") {
+                    model.run { emvOutput = try await model.client.hf14a4EmvScan().hex }
+                }
+                if !emvOutput.isEmpty { Mono(emvOutput) }
+            }
+        }
+        .navigationTitle("Static Response (HF14A-4)")
+        .task { try? await refresh() }
+    }
+
+    func refresh() async throws {
+        info = try await model.client.hf14a4StaticRespInfo()
+        table = try await model.client.hf14a4DumpStaticResponses()
+    }
+}

@@ -20,8 +20,20 @@ struct ScanView: View {
                 }
             }
             .disabled(scanning)
+            Button("Scan HF 14B") {
+                model.run {
+                    let (atqb, attrib) = try await model.client.hf14bScan()
+                    lines = ["14B ATQB \(atqb.hex)" + (attrib.map { "  Attrib \(String(format: "%02X", $0))" } ?? "")]
+                }
+            }
             Section("Result") {
                 ForEach(lines, id: \.self) { Mono($0) }
+            }
+            Section("Attacks & raw access") {
+                NavigationLink("MFC Attacks (keys, darkside, dump)") { HfAttacksView() }
+                NavigationLink("Raw 14A / Sniff") { Hf14ARawView() }
+                NavigationLink("Static Response (HF14A-4 / EMV)") { Hf14a4View() }
+                NavigationLink("MFU/NTAG (password-authed)") { MfuNtagView() }
             }
         }
         .navigationTitle("HF")

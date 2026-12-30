@@ -1,0 +1,255 @@
+import Foundation
+
+// MARK: - MIFARE Classic key type (matches firmware MfcKeyType: 0x60 = A, 0x61 = B)
+public enum MfcKeyType: UInt8, Sendable { case a = 0x60, b = 0x61 }
+
+public struct DarksideResult: Sendable, Equatable {
+    public let uid: UInt32, nt1: UInt32, par: UInt64, ks1: UInt64, nr: UInt32, ar: UInt32
+}
+
+public enum DarksideStatus: UInt8, Sendable {
+    case ok = 0           // recovered the parameters
+    case cantFixNt = 1    // PRNG is unpredictable, darkside not applicable
+    case luckyAuthOk = 2  // tag authed with a default/weak key directly
+    case noNakSent = 3    // tag didn't send the expected enc(nak)
+    case tagChanged = 4   // tag changed mid-attack, retry
+}
+
+public struct NestedNt: Sendable, Equatable { public let nt: UInt32, ntEnc: UInt32, par: UInt8? }
+
+public struct MfcKeyFound: Sendable, Equatable { public let sector: Int, type: MfcKeyType, key: Data }
+
+extension Client {
+    // MARK: Reader attacks
+
+    public func mf1DetectSupport() async throws -> Bool {
+        let r = try await send(.mf1DetectSupport, Data(), ok: [Status.hfOK])
+        return r.status == Status.hfOK
+    }
+
+    /// 0 = static, 1 = weak (hardnested feasible), 2 = hard (random)
+    public func mf1DetectPrng() async throws -> UInt8 {
+        let r = try await send(.mf1DetectPrng, Data(), ok: [Status.hfOK])
+        guard r.data.count >= 1 else { throw ClientError.malformed }
+        return r.data[0]
+    }
+
+    public func mf1DarksideAcquire(block: UInt8, type: MfcKeyType, firstRecover: Bool, syncMax: UInt8) async throws -> (DarksideStatus, DarksideResult?) {
+        var d = Data([type.rawValue, block, firstRecover ? 1 : 0, syncMax])
+        let r = try await send(.mf1DarksideAcquire, d, timeout: Double(syncMax) * 10 + 5, ok: [Status.hfOK])
+        guard r.data.count >= 1 else { throw ClientError.malformed }
+        let status = DarksideStatus(rawValue: r.data[0]) ?? .tagChanged
+        guard status == .ok, r.data.count >= 33 else { return (status, nil) }
+        var o = 1
+        func u32() -> UInt32 { defer { o += 4 }; return be32(r.data, o) }
+        func u64() -> UInt64 { defer { o += 8 }; return be64(r.data, o) }
+        let uid = u32(); let nt1 = u32(); let par = u64(); let ks1 = u64(); let nr = u32(); let ar = u32()
+        return (status, DarksideResult(uid: uid, nt1: nt1, par: par, ks1: ks1, nr: nr, ar: ar))
+    }
+
+    public func mf1DetectNtDist(blockKnown: UInt8, typeKnown: MfcKeyType, keyKnown: Data) async throws -> (uid: UInt32, dist: UInt32) {
+        let d = Data([typeKnown.rawValue, blockKnown]) + keyKnown
+        let r = try await send(.mf1DetectNtDist, d, ok: [Status.hfOK])
+        guard r.data.count >= 8 else { throw ClientError.malformed }
+        return (be32(r.data, 0), be32(r.data, 4))
+    }
+
+    public func mf1NestedAcquire(blockKnown: UInt8, typeKnown: MfcKeyType, keyKnown: Data, blockTarget: UInt8, typeTarget: MfcKeyType) async throws -> [NestedNt] {
+        let d = Data([typeKnown.rawValue, blockKnown]) + keyKnown + Data([typeTarget.rawValue, blockTarget])
+        let r = try await send(.mf1NestedAcquire, d, ok: [Status.hfOK])
+        var out: [NestedNt] = []
+        var o = 0
+        while o + 9 <= r.data.count {
+            out.append(NestedNt(nt: be32(r.data, o), ntEnc: be32(r.data, o + 4), par: r.data[o + 8]))
+            o += 9
+        }
+        return out
+    }
+
+    public func mf1StaticNestedAcquire(blockKnown: UInt8, typeKnown: MfcKeyType, keyKnown: Data, blockTarget: UInt8, typeTarget: MfcKeyType) async throws -> (uid: UInt32, nts: [(nt: UInt32, ntEnc: UInt32)]) {
+        let d = Data([typeKnown.rawValue, blockKnown]) + keyKnown + Data([typeTarget.rawValue, blockTarget])
+        let r = try await send(.mf1StaticNestedAcquire, d, ok: [Status.hfOK])
+        guard r.data.count >= 4 else { throw ClientError.malformed }
+        let uid = be32(r.data, 0)
+        var nts: [(UInt32, UInt32)] = []
+        var o = 4
+        while o + 8 <= r.data.count { nts.append((be32(r.data, o), be32(r.data, o + 4))); o += 8 }
+        return (uid, nts)
+    }
+
+    public func mf1HardNestedAcquire(slow: Bool, blockKnown: UInt8, typeKnown: MfcKeyType, keyKnown: Data, blockTarget: UInt8, typeTarget: MfcKeyType) async throws -> Data {
+        let d = Data([slow ? 1 : 0, typeKnown.rawValue, blockKnown]) + keyKnown + Data([typeTarget.rawValue, blockTarget])
+        let r = try await send(.mf1HardNestedAcquire, d, timeout: 30, ok: [Status.hfOK])
+        return r.data
+    }
+
+    public func mf1AuthOneKeyBlock(block: UInt8, type: MfcKeyType, key: Data) async throws -> Bool {
+        let d = Data([type.rawValue, block]) + key
+        let r = try await send(.mf1AuthOneKeyBlock, d, ok: [Status.hfOK, 0x06])
+        return r.status == Status.hfOK
+    }
+
+    public func mf1ReadOneBlock(block: UInt8, type: MfcKeyType, key: Data) async throws -> Data {
+        let d = Data([type.rawValue, block]) + key
+        let r = try await send(.mf1ReadOneBlock, d, ok: [Status.hfOK])
+        return r.data
+    }
+
+    public func mf1WriteOneBlock(block: UInt8, type: MfcKeyType, key: Data, blockData: Data) async throws {
+        guard blockData.count == 16 else { throw ClientError.malformed }
+        let d = Data([type.rawValue, block]) + key + blockData
+        _ = try await send(.mf1WriteOneBlock, d, ok: [Status.hfOK])
+    }
+
+    public func mf1CheckKeysOnBlock(block: UInt8, type: MfcKeyType, keys: [Data]) async throws -> Data? {
+        guard (1...83).contains(keys.count), keys.allSatisfy({ $0.count == 6 }) else { throw ClientError.malformed }
+        let d = Data([block, type.rawValue, UInt8(keys.count)]) + keys.reduce(Data(), +)
+        let r = try await send(.mf1CheckKeysOnBlock, d, timeout: 10, ok: [Status.hfOK])
+        guard r.status == Status.hfOK, r.data.count == 7, r.data[0] != 0 else { return nil }
+        return r.data.suffix(6)
+    }
+
+    /// mask: 10 bytes, one bit per (sector, key type) slot, MSB-first across 80 bits.
+    public func mf1CheckKeysOfSectors(mask: Data, keys: [Data]) async throws -> [MfcKeyFound] {
+        guard mask.count == 10, (1...83).contains(keys.count) else { throw ClientError.malformed }
+        let d = mask + keys.reduce(Data(), +)
+        let r = try await send(.mf1CheckKeysOfSectors, d, timeout: Double(keys.count) * 2 + 5, ok: [Status.hfOK])
+        guard r.data.count == 490 else { return [] }
+        var out: [MfcKeyFound] = []
+        for bit in 0..<80 {
+            let byte = r.data[bit / 8]; let found = (byte >> (7 - bit % 8)) & 1 == 1
+            guard found else { continue }
+            let key = r.data[(6 * bit + 10)..<(6 * bit + 16)]
+            out.append(MfcKeyFound(sector: bit / 2, type: bit % 2 == 0 ? .a : .b, key: key))
+        }
+        return out
+    }
+
+    public func mf1ManipulateValueBlock(srcBlock: UInt8, srcType: MfcKeyType, srcKey: Data, op: UInt8, operand: Int32, dstBlock: UInt8, dstType: MfcKeyType, dstKey: Data) async throws {
+        var d = Data([srcType.rawValue, srcBlock]) + srcKey + Data([op])
+        d += Data(be32(UInt32(bitPattern: operand)))
+        d += Data([dstType.rawValue, dstBlock]) + dstKey
+        _ = try await send(.mf1ManipulateValueBlock, d, ok: [Status.hfOK])
+    }
+
+    // MARK: Ultralight / NTAG password auth (separate from the UID-reuse auth in Commands.swift)
+
+    public func mf0UlcAuth(key16: Data) async throws -> Bool {
+        guard key16.count == 16 else { throw ClientError.malformed }
+        let r = try await send(.mf0UlcAuth, key16, ok: [Status.hfOK, 0x06])
+        return r.status == Status.hfOK
+    }
+
+    public func mf0UlcRead(key16: Data, page: UInt8, count: UInt8) async throws -> Data {
+        let r = try await send(.mf0UlcRead, key16 + Data([page, count]), ok: [Status.hfOK])
+        return r.data
+    }
+
+    public func mf0UlcWrite(key16: Data, page: UInt8, page4: Data) async throws {
+        guard page4.count == 4 else { throw ClientError.malformed }
+        _ = try await send(.mf0UlcWrite, key16 + Data([page]) + page4, ok: [Status.hfOK])
+    }
+
+    public func mf0UlcSetKey(oldKey16: Data, newKey16: Data) async throws {
+        _ = try await send(.mf0UlcSetKey, oldKey16 + newKey16, ok: [Status.hfOK])
+    }
+
+    // MARK: Raw 14A / sniff
+
+    public struct Raw14AOptions: Sendable {
+        public var activateField = true, waitResponse = true, appendCrc = true
+        public var autoSelect = true, keepField = false, checkResponseCrc = true
+        public init() {}
+    }
+
+    public func hf14aRaw(_ options: Raw14AOptions, data: Data = Data(), bitlen: Int? = nil, timeoutMs: Int = 100) async throws -> Data {
+        var flags: UInt8 = 0
+        if options.activateField { flags |= 1 << 7 }
+        if options.waitResponse { flags |= 1 << 6 }
+        if options.appendCrc { flags |= 1 << 5 }
+        if options.autoSelect { flags |= 1 << 4 }
+        if options.keepField { flags |= 1 << 3 }
+        if options.checkResponseCrc { flags |= 1 << 2 }
+        let bits = UInt16(bitlen ?? data.count * 8)
+        var payload = Data([flags]) + Data(be16(UInt16(timeoutMs))) + Data(be16(bits)) + data
+        _ = payload // silence unused warning path if data empty
+        let r = try await send(.hf14aRaw, payload, timeout: Double(timeoutMs) / 1000 + 1, ok: [Status.hfOK])
+        return r.data
+    }
+
+    public func hf14aSniff(timeoutMs: Int = 5000, tap: Bool = false) async throws -> Data {
+        let ms = UInt16(max(1, min(30000, timeoutMs)))
+        let r = try await send(.hf14aSniff, Data(be16(ms)) + Data([tap ? 1 : 0]), timeout: Double(ms) / 1000 + 5, ok: [Status.hfOK])
+        return r.data
+    }
+
+    public func lfSniff(timeoutMs: Int = 2000, passive: Bool = false) async throws -> Data {
+        let ms = UInt16(max(1, min(10000, timeoutMs)))
+        let r = try await send(.lfSniff, Data(be16(ms)) + Data([passive ? 1 : 0]), timeout: Double(ms) / 1000 + 2, ok: [Status.lfOK])
+        return r.data
+    }
+
+    // MARK: HF14A-4 emulated-tag helpers (static response / reader APDU / EMV static capture)
+
+    public func hf14a4SetAntiColl(uid: Data, atqa: Data, sak: UInt8, ats: Data) async throws {
+        let d = Data([UInt8(uid.count)]) + uid + atqa + Data([sak, UInt8(ats.count)]) + ats
+        _ = try await send(.hf14a4SetAntiColl, d, ok: [Status.hfOK])
+    }
+
+    public func hf14a4AddStaticResponse(cmd: Data, resp: Data) async throws {
+        let d = Data([UInt8(cmd.count)]) + cmd + Data(be16(UInt16(resp.count))) + resp
+        _ = try await send(.hf14a4StaticResp, d, ok: [Status.hfOK])
+    }
+
+    public func hf14a4ClearStaticResponses() async throws {
+        _ = try await send(.hf14a4StaticResp, Data([0]), ok: [Status.hfOK])
+    }
+
+    public struct StaticRespInfo: Sendable { public let flashCount: Int, flashBytes: Int, ramCount: Int, ramBytes: Int }
+
+    public func hf14a4StaticRespInfo() async throws -> StaticRespInfo {
+        let r = try await send(.hf14a4StaticRespInfo, Data(), ok: [Status.hfOK])
+        guard r.data.count >= 6 else { throw ClientError.malformed }
+        return StaticRespInfo(flashCount: Int(r.data[0]), flashBytes: Int(UInt16(r.data[1]) << 8 | UInt16(r.data[2])),
+                               ramCount: Int(r.data[3]), ramBytes: Int(UInt16(r.data[4]) << 8 | UInt16(r.data[5])))
+    }
+
+    public func hf14a4DumpStaticResponses() async throws -> [(cmd: Data, resp: Data)] {
+        let r = try await send(.hf14a4StaticRespDump, Data(), ok: [Status.hfOK])
+        guard r.data.count >= 1 else { return [] }
+        var out: [(Data, Data)] = []; var o = 1
+        for _ in 0..<Int(r.data[0]) {
+            guard o < r.data.count else { break }
+            let cl = Int(r.data[o]); o += 1
+            let c = r.data[o..<(o + cl)]; o += cl
+            guard o < r.data.count else { break }
+            let rl = Int(r.data[o]); o += 1
+            let rr = r.data[o..<(o + rl)]; o += rl
+            out.append((Data(c), Data(rr)))
+        }
+        return out
+    }
+
+    public func hf14a4EmvScan() async throws -> Data {
+        let r = try await send(.hf14a4EmvScan, Data(), timeout: 10, ok: [Status.hfOK])
+        return r.data
+    }
+
+    public func hf14bScan() async throws -> (atqb: Data, attrib: UInt8?) {
+        let r = try await send(.hf14bScan, Data(), ok: [Status.hfOK])
+        guard r.data.count >= 1 else { throw ClientError.malformed }
+        let len = Int(r.data[0])
+        let atqb = r.data[1..<(1 + len)]
+        let attrib = r.data.count > 1 + len ? r.data[1 + len] : nil
+        return (Data(atqb), attrib)
+    }
+}
+
+func be32(_ d: Data, _ o: Int) -> UInt32 {
+    (UInt32(d[o]) << 24) | (UInt32(d[o+1]) << 16) | (UInt32(d[o+2]) << 8) | UInt32(d[o+3])
+}
+func be64(_ d: Data, _ o: Int) -> UInt64 {
+    var v: UInt64 = 0
+    for i in 0..<8 { v = (v << 8) | UInt64(d[o+i]) }
+    return v
+}

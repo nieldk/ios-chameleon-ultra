@@ -41,6 +41,16 @@ public enum Cmd: UInt16 {
     case mfuSetCounter = 4028, mfuResetAuth = 4029, mfuPageCount = 4030, mfuSetWriteMode = 4032
     case mfuSetDetection = 4033, mfuDetectionCount = 4034, mfuDetectionLog = 4035, mfuGetConfig = 4037
     case mf1SetFieldOffReset = 4038, mf1GetFieldOffReset = 4039, mf1GetPrng = 4040, mf1SetPrng = 4041
+    case mf1DetectSupport = 2001, mf1DetectPrng = 2002, mf1StaticNestedAcquire = 2003
+    case mf1DarksideAcquire = 2004, mf1DetectNtDist = 2005, mf1NestedAcquire = 2006
+    case mf1AuthOneKeyBlock = 2007, mf1ReadOneBlock = 2008, mf1WriteOneBlock = 2009
+    case hf14aRaw = 2010, mf1ManipulateValueBlock = 2011, mf1CheckKeysOfSectors = 2012
+    case mf1HardNestedAcquire = 2013, mf1CheckKeysOnBlock = 2015
+    case mf0UlcAuth = 2018, mf0UlcRead = 2019, hf14aSniff = 2020, mf0UlcWrite = 2021, mf0UlcSetKey = 2022
+    case hf14bScan = 2024, lfSniff = 3031
+    case hf14a4ApduRecv = 6000, hf14a4ApduSend = 6001, hf14a4SetAntiColl = 6002
+    case hf14a4StaticResp = 6003, hf14a4ReaderApdu = 6004, hf14a4EmvScan = 6005
+    case hf14a4StaticRespInfo = 6014, hf14a4StaticRespDump = 6015
 }
 
 public enum Status {
