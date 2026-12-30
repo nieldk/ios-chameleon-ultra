@@ -12,14 +12,27 @@ On a Mac: `brew install xcodegen && xcodegen && open ChameleonUltra.xcodeproj`
 - Stage 1: connect, demo device, device info, slots.
 - Stage 2: LF search, read and clone, T55xx read/write/wipe, Hitag2, EM4x05, LF emulation IDs,
   anti-collision, MIFARE Classic and Ultralight/NTAG emulator memory, settings, HF 14A scan.
+- Stage 3: MIFARE Classic reader attacks (darkside, nested, static-nested, hardnested acquire,
+  check-keys, single-block read/write, value blocks), raw 14A frames, HF14A/LF sniff capture,
+  HF14A-4 static-response table + EMV static capture, MFU/NTAG password (3DES) auth/read/write.
+- Stage 4: HF14B scan + CTS dump, ST25TB scan/emulation image, ST25TA (Type 4A) NDEF read/write,
+  DESFire (reader auth, emulated-credential blob, info/stats), ICAO 9303 passport BAC/PACE +
+  secure-messaging file read, Rejsekort (public Calypso identification file only — the
+  balance/trip-history fields are encrypted with Danish-operator keys the device doesn't have),
+  and a generic Standalone-mode screen (CMD 7000 series) that covers GDB gateway, Logic
+  analyser, DebugLog, NFC canary, relay, ESB, Zigbee, etc. — the firmware exposes every
+  standalone mode through the same select/configure/trigger/result surface, so there's one
+  screen rather than seven bespoke ones.
+- Stage 5: Firmware update via the Nordic Secure DFU bootloader (enter bootloader, then a
+  CoreBluetooth DFU client flashes an nrfutil-style `.zip` package). Pebble bridging is a
+  separate project (nieldk's Pebble Classic watch app) and out of scope for this iOS app.
 
 ## Remaining, by SFOS page
 | Stage | Pages |
 |---|---|
 | 2 (left over) | T55xx detect, LF ADC capture and sniff plot, LF crystal measure |
-| 3 | MfcDump, HfAttacks, Hf14a4, HfDes, HfExtras, CopyToSlot, rest of HfScan |
-| 4 | Passport, Rejsekort, Advanced, Standalone, Gdb, Logic, DebugLog |
-| 5 | FirmwareUpdate (BLE DFU), Pebble bridge (to be checked against iOS BLE limits) |
+| 3 (left over) | CopyToSlot, mfkey32v2/mfkey64/nested linked in for offline key recovery from sniffed nonces |
+| — | On-device hardware testing: none of this has touched real hardware yet |
 
 ## Platform differences
 - No USB serial, so no USB transport, USB DFU or UF2 copy.

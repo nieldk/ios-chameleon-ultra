@@ -6,6 +6,9 @@ options:
 packages:
   ChameleonKit:
     path: ChameleonKit
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation.git
+    from: 0.9.19
 targets:
   ChameleonUltra:
     type: application
@@ -14,6 +17,7 @@ targets:
     scheme: {}
     dependencies:
       - package: ChameleonKit
+      - package: ZIPFoundation
     info:
       path: Info.plist
       properties:

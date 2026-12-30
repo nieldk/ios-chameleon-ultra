@@ -67,6 +67,12 @@ public final class Client {
         return reply
     }
 
+    /// Fire-and-forget: for commands where the device disconnects/reboots
+    /// before it can reply (e.g. ENTER_BOOTLOADER's send_cmd_auto(close=True)).
+    public func sendNoReply(_ cmd: Cmd, _ data: Data = Data()) {
+        transport?.write(Frame(command: cmd.rawValue, data: data).encoded)
+    }
+
     private func receive(_ data: Data) {
         for f in parser.feed(data) where f.command == pending?.cmd {
             finish(.success(f))

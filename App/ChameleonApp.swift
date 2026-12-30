@@ -79,6 +79,7 @@ struct DeviceView: View {
             LabeledContent("Chip ID", value: model.info.chipID)
             LabeledContent("Battery", value: "\(model.info.percent) % (\(model.info.millivolts) mV)")
             NavigationLink("Settings") { SettingsView() }
+            NavigationLink("Firmware Update") { FirmwareUpdateView() }
             Button("Disconnect", role: .destructive) { model.disconnect() }
         }
         .navigationTitle("Device")
