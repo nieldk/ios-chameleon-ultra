@@ -147,6 +147,9 @@ struct Hf14a4View: View {
     @State private var info: Client.StaticRespInfo?
     @State private var table: [(cmd: Data, resp: Data)] = []
     @State private var emvOutput = ""
+    @State private var capturedApdu: Data?
+    @State private var liveRespHex = "9000"
+    @State private var liveStatus = ""
 
     var body: some View {
         Form {
@@ -177,6 +180,35 @@ struct Hf14a4View: View {
                 OutputLinesCard(title: "Static Response Table", tint: Phreak.cyan,
                                 lines: table.map { "\($0.cmd.hex) → \($0.resp.hex)" })
             }
+            Section("Live Capture (answer a real reader by hand)") {
+                PrimaryActionButton(title: "Poll for Pending APDU", systemImage: "antenna.radiowaves.left.and.right", tint: Phreak.cyan) {
+                    model.run {
+                        capturedApdu = try await model.client.hf14a4ApduRecv()
+                        liveStatus = capturedApdu == nil ? "No reader waiting right now -- poll again" : "Reader is waiting on a response"
+                    }
+                }
+                if let apdu = capturedApdu {
+                    Text("Captured: \(apdu.hex)").font(.system(.footnote, design: .monospaced))
+                    HexField(title: "Response (hex)", text: $liveRespHex)
+                    PrimaryActionButton(title: "Send Response", systemImage: "paperplane", tint: Phreak.cyan) {
+                        model.run {
+                            guard let r = Data(hex: liveRespHex) else { model.error = "Bad hex"; return }
+                            try await model.client.hf14a4ApduSend(r)
+                            liveStatus = "Sent -- reader's WTX hold released"
+                        }
+                    }
+                    PrimaryActionButton(title: "Send + Save as Static Pair", systemImage: "square.and.arrow.down", tint: Phreak.cyan) {
+                        model.run {
+                            guard let r = Data(hex: liveRespHex) else { model.error = "Bad hex"; return }
+                            try await model.client.hf14a4ApduSend(r)
+                            try await model.client.hf14a4AddStaticResponse(cmd: apdu, resp: r)
+                            try await refresh()
+                            liveStatus = "Sent and saved as a static pair"
+                        }
+                    }
+                }
+                if !liveStatus.isEmpty { Text(liveStatus).font(.footnote).foregroundStyle(.secondary) }
+            }
             Section("EMV static capture (read a real card once)") {
                 PrimaryActionButton(title: "Scan EMV Card", systemImage: "creditcard", tint: Phreak.cyan) {
                     model.run { emvOutput = try await model.client.hf14a4EmvScan().hex }
@@ -184,7 +216,7 @@ struct Hf14a4View: View {
             }
             if !emvOutput.isEmpty { OutputCard(title: "EMV Output", tint: Phreak.cyan, text: emvOutput) }
         }
-        .navigationTitle("Static Response (HF14A-4)")
+        .navigationTitle("Static Response / Live APDU (HF14A-4)")
         .phreakBackground()
         .task { try? await refresh() }
     }

@@ -267,6 +267,24 @@ extension Client {
 
     // MARK: HF14A-4 emulated-tag helpers (static response / reader APDU / EMV static capture)
 
+    /// Polls for an APDU a real reader sent to our emulated tag that's
+    /// waiting on a response (the firmware holds the field with WTX while
+    /// one is pending). Returns nil if none is pending right now (poll
+    /// again) -- matches firmware's cmd_processor_hf14a_4_apdu_recv, which
+    /// replies STATUS_HF_TAG_NO with no data in that case.
+    public func hf14a4ApduRecv() async throws -> Data? {
+        let r = try await send(.hf14a4ApduRecv, Data(), ok: [Status.success, Status.hfNoTag])
+        return r.status == Status.success ? r.data : nil
+    }
+
+    /// Pushes the response for the APDU hf14a4ApduRecv() just returned,
+    /// releasing the WTX hold. Matches cmd_processor_hf14a_4_apdu_send's
+    /// wire format exactly: len_be16(2) + resp bytes.
+    public func hf14a4ApduSend(_ resp: Data) async throws {
+        let d = Data(be16(UInt16(resp.count))) + resp
+        _ = try await send(.hf14a4ApduSend, d, ok: [Status.success])
+    }
+
     public func hf14a4SetAntiColl(uid: Data, atqa: Data, sak: UInt8, ats: Data) async throws {
         let d = Data([UInt8(uid.count)]) + uid + atqa + Data([sak, UInt8(ats.count)]) + ats
         _ = try await send(.hf14a4SetAntiColl, d, ok: [Status.success])

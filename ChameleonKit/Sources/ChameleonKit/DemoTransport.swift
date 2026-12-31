@@ -100,6 +100,8 @@ public final class DemoTransport: Transport {
         case .ioProxDecodeRaw: return ok([0x26, 0x01, 0, 0] + [UInt8](d.prefix(8)))
         case .getFreeMemory: return ok(be32(96 * 1024) + be32(256 * 1024))
         case .hf14aLockUid: return ok([])
+        case .hf14a4ApduRecv: return ok([0x00, 0xA4, 0x04, 0x00, 0x07, 0xA0, 0x00, 0x00, 0x00, 0x03, 0x10, 0x10], Status.success)
+        case .hf14a4ApduSend: return ok([])
         case .lfXtalStart: return ok([])
         case .lfXtalRead: return ok(be32(12345) + [0, 1])
         case .lfXtalStop: return ok(be32(54321) + [1, 0])
