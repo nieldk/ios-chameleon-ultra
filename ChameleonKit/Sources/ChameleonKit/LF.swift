@@ -64,6 +64,22 @@ public struct HIDProx: Equatable {
     }
 }
 
+/// Card-data struct shared by ioprox_compose_id/ioprox_decode_raw's response:
+/// ">BBH8sBBBB" -- ver(1) fc(1) cn(2 BE) raw8(8) padding(4).
+public struct IOProxCard: Equatable {
+    public let version, fc: UInt8
+    public let cn: UInt16
+    public let raw8: Data
+
+    public init?(_ data: Data) {
+        let d = [UInt8](data)
+        guard d.count >= 12 else { return nil }
+        version = d[0]; fc = d[1]
+        cn = (UInt16(d[2]) << 8) | UInt16(d[3])
+        raw8 = Data(d[4..<12])
+    }
+}
+
 public struct EM4x05: Equatable {
     public let config, uid, uidHi: UInt32
     public let is4x69: Bool
@@ -117,6 +133,30 @@ public extension Client {
     // returns 16 bytes: the ioProx emu/clone payload
     func composeIoProx(version: UInt8, fc: UInt8, cn: UInt16) async throws -> Data {
         try await send(.ioProxCompose, Data([version, fc] + be16(cn))).data.prefix(16)
+    }
+
+    /// ioProx compose/decode both return the same 16-byte card-data struct
+    /// (chameleon_cmd.py: ">BBH8sBBBB" -- ver, fc, cn BE16, raw8, 4 bytes
+    /// padding); this parses it into fields for display.
+    func ioProxCard(version: UInt8, fc: UInt8, cn: UInt16) async throws -> IOProxCard {
+        let d = try await composeIoProx(version: version, fc: fc, cn: cn)
+        guard let card = IOProxCard(d) else { throw ClientError.badReply }
+        return card
+    }
+
+    /// Decodes 8 raw ioProx card bytes (as scanned) into version/FC/CN via the
+    /// firmware's own decoder -- matches chameleon_cmd.py's ioprox_decode_raw.
+    func ioProxDecodeRaw(_ raw8: Data) async throws -> IOProxCard {
+        guard raw8.count == 8 else { throw ClientError.badReply }
+        let d = try await send(.ioProxDecodeRaw, raw8).data
+        guard let card = IOProxCard(d) else { throw ClientError.badReply }
+        return card
+    }
+
+    /// Raw LF-coil ADC sample while the field is on -- a diagnostic/debug
+    /// read, not a tag protocol; useful for eyeballing an unknown LF signal.
+    func adcGenericRead() async throws -> Data {
+        try await send(.adcGenericRead, Data(), ok: [Status.lfOK]).data
     }
 
     func em4x05(password: UInt32) async throws -> EM4x05 {

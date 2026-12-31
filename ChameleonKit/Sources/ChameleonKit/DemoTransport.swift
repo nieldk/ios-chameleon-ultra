@@ -97,6 +97,8 @@ public final class DemoTransport: Transport {
         case .lfSearch: return ok(be16(100) + [0xDE, 0xAD, 0xBE, 0xEF, 0x88], Status.lfOK)
         case .em4x05Scan: return ok(be32(0x00040000) + be32(0x12345678) + be32(0) + [0], Status.lfOK)
         case .ioProxCompose: return ok(d + [UInt8](repeating: 0, count: 12))
+        case .ioProxDecodeRaw: return ok([0x26, 0x01, 0, 0] + [UInt8](d.prefix(8)))
+        case .adcGenericRead: return ok([UInt8](repeating: 0x80, count: 64), Status.lfOK)
         case .t55Write: return ok([], Status.lfOK)
         case .t55Read: return ok(be16(32) + [0x00, 0x08, 0x80, 0xE0], Status.lfOK)
         case .hitag2Read, .hitag2CryptoRead, .hitag2Crack:

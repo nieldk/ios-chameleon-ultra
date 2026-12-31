@@ -5,6 +5,7 @@ struct LFView: View {
     @EnvironmentObject var model: AppModel
     @State private var result = ""
     @State private var searching = false
+    @State private var adcResult = ""
 
     var body: some View {
         List {
@@ -26,6 +27,19 @@ struct LFView: View {
                 NavigationLink { Hitag2View() } label: { Label("Hitag2", systemImage: "lock.rectangle") }
                 NavigationLink { EM4x05View() } label: { Label("EM4x05 / 4x69", systemImage: "cpu") }
             } header: { SectionLabel("Chips", "memorychip", Phreak.violet) }
+            Section {
+                PrimaryActionButton(title: "ADC Raw Read", systemImage: "waveform", tint: Phreak.violet) {
+                    model.run {
+                        let d = try await model.client.adcGenericRead()
+                        adcResult = d.hex
+                    }
+                }
+                if !adcResult.isEmpty { OutputCard(text: adcResult) }
+            } header: {
+                SectionLabel("Diagnostics", "stethoscope", Phreak.violet)
+            } footer: {
+                Text("Raw ADC samples from the LF coil with the field on -- for eyeballing an unknown signal, not a decoded protocol.")
+            }
         }
         .navigationTitle("LF")
         .phreakBackground()
@@ -87,6 +101,19 @@ struct LFProtocolView: View {
                 HexField(title: "ID", text: $id)
                 if proto.id == 200, let d = proto.parse(id), let h = HIDProx(d) {
                     Text("Format \(h.format)  FC \(h.fc)  CN \(h.cn)")
+                }
+                if proto.id == 201, !id.isEmpty {
+                    PrimaryActionButton(title: "Decode Raw", systemImage: "wand.and.stars", tint: Phreak.amber) {
+                        act("Decoded") {
+                            guard let raw = proto.parse(id) else { model.error = "Need \(proto.length) bytes of hex"; return }
+                            // The scanned ID is the 16-byte emu/clone payload; the
+                            // firmware's decoder wants only the 8 raw card bytes
+                            // (offset 4, same layout ioProxCard() itself returns).
+                            let raw8 = raw.count >= 12 ? raw.subdata(in: (raw.startIndex + 4)..<(raw.startIndex + 12)) : raw
+                            let card = try await model.client.ioProxDecodeRaw(raw8)
+                            status = "ver \(card.version)  fc \(card.fc)  cn \(card.cn)"
+                        }
+                    }
                 }
             }
             if proto.id == 200 || proto.id == 201 { builder }
