@@ -13,23 +13,32 @@ struct ScanView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             if !lines.isEmpty { OutputLinesCard(tint: Phreak.cyan, lines: lines) }
-            Section { } header: { SectionLabel("Store a Card", "doc.on.doc", Phreak.cyan) }
-            navRow("Clone MIFARE Classic to Slot", "doc.on.doc") { CloneMfcView() }
-            Section { } header: { SectionLabel("Attacks & Raw Access", "bolt.shield", Phreak.red) }
-            navRow("MFC Attacks (keys, darkside, dump)", "key.fill") { HfAttacksView() }
-            navRow("Autopwn (MFC key recovery)", "bolt.fill") { AutopwnView() }
-            navRow("Nested Attack", "arrow.triangle.branch") { NestedAttackView() }
-            navRow("Darkside Attack", "bolt.shield") { DarksideAttackView() }
-            navRow("mfkey32 (detection log -> PC commands)", "doc.text.magnifyingglass") { Mfkey32View() }
-            navRow("Dictionary (save/load found keys)", "character.book.closed") { DictionaryView() }
-            navRow("Raw 14A / Sniff", "waveform") { Hf14ARawView() }
-            navRow("Static Response (HF14A-4 / EMV)", "creditcard") { Hf14a4View() }
-            navRow("MFU/NTAG (password-authed)", "tag.fill") { MfuNtagView() }
-            navRow("HF Extras (14B/ST25TA/ST25TB/DESFire)", "square.stack.3d.up") { HfExtrasView() }
-            navRow("Passport (ICAO 9303)", "person.text.rectangle") { PassportView() }
-            navRow("Rejsekort", "tram.fill") { RejsekortView() }
-            Section { } header: { SectionLabel("Standalone", "cpu", Phreak.violet) }
-            navRow("Advanced / Standalone (GDB, Logic, DebugLog, …)", "terminal") { AdvancedView() }
+            // Every nav row below used to sit bare at the List root, outside any
+            // Section -- the same bug ConnectView had: .phreakBackground()'s
+            // cascaded listRowBackground doesn't reliably reach a row that isn't
+            // inside a Section, so these rendered with the plain system style
+            // instead of the app's dark card background. Wrapping each group in
+            // its own Section (as every other screen already does) fixes it.
+            Section {
+                navRow("Clone MIFARE Classic to Slot", "doc.on.doc") { CloneMfcView() }
+            } header: { SectionLabel("Store a Card", "doc.on.doc", Phreak.cyan) }
+            Section {
+                navRow("MFC Attacks (keys, darkside, dump)", "key.fill") { HfAttacksView() }
+                navRow("Autopwn (MFC key recovery)", "bolt.fill") { AutopwnView() }
+                navRow("Nested Attack", "arrow.triangle.branch") { NestedAttackView() }
+                navRow("Darkside Attack", "bolt.shield") { DarksideAttackView() }
+                navRow("mfkey32 (detection log -> PC commands)", "doc.text.magnifyingglass") { Mfkey32View() }
+                navRow("Dictionary (save/load found keys)", "character.book.closed") { DictionaryView() }
+                navRow("Raw 14A / Sniff", "waveform") { Hf14ARawView() }
+                navRow("Static Response (HF14A-4 / EMV)", "creditcard") { Hf14a4View() }
+                navRow("MFU/NTAG (password-authed)", "tag.fill") { MfuNtagView() }
+                navRow("HF Extras (14B/ST25TA/ST25TB/DESFire)", "square.stack.3d.up") { HfExtrasView() }
+                navRow("Passport (ICAO 9303)", "person.text.rectangle") { PassportView() }
+                navRow("Rejsekort", "tram.fill") { RejsekortView() }
+            } header: { SectionLabel("Attacks & Raw Access", "bolt.shield", Phreak.red) }
+            Section {
+                navRow("Advanced / Standalone (GDB, Logic, DebugLog, …)", "terminal") { AdvancedView() }
+            } header: { SectionLabel("Standalone", "cpu", Phreak.violet) }
         }
         .navigationTitle("HF")
         .phreakBackground()

@@ -12,14 +12,20 @@ struct LFView: View {
             searchHero
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
-            Section { } header: { SectionLabel("Read & Clone", "doc.on.doc", Phreak.amber) }
-            ForEach(LFProtocol.all) { p in
-                NavigationLink { LFProtocolView(proto: p) } label: { Label(p.name, systemImage: "waveform.path").foregroundStyle(Phreak.amber) }
-            }
-            Section { } header: { SectionLabel("Chips", "memorychip", Phreak.violet) }
-            NavigationLink { T55View() } label: { Label("T55xx", systemImage: "square.3.layers.3d") }
-            NavigationLink { Hitag2View() } label: { Label("Hitag2", systemImage: "lock.rectangle") }
-            NavigationLink { EM4x05View() } label: { Label("EM4x05 / 4x69", systemImage: "cpu") }
+            // These nav rows used to sit bare at the List root, outside any
+            // Section -- same bug as ConnectView: the cascaded listRowBackground
+            // from .phreakBackground() doesn't reliably reach a row outside a
+            // Section, so these rendered with the plain system style.
+            Section {
+                ForEach(LFProtocol.all) { p in
+                    NavigationLink { LFProtocolView(proto: p) } label: { Label(p.name, systemImage: "waveform.path").foregroundStyle(Phreak.amber) }
+                }
+            } header: { SectionLabel("Read & Clone", "doc.on.doc", Phreak.amber) }
+            Section {
+                NavigationLink { T55View() } label: { Label("T55xx", systemImage: "square.3.layers.3d") }
+                NavigationLink { Hitag2View() } label: { Label("Hitag2", systemImage: "lock.rectangle") }
+                NavigationLink { EM4x05View() } label: { Label("EM4x05 / 4x69", systemImage: "cpu") }
+            } header: { SectionLabel("Chips", "memorychip", Phreak.violet) }
         }
         .navigationTitle("LF")
         .phreakBackground()

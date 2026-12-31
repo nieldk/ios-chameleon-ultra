@@ -46,14 +46,23 @@ struct SlotDetailView: View {
     var body: some View {
         Form {
             if let s = model.slots.first(where: { $0.id == index }) {
-                Button(index == model.active ? "Active slot" : "Make active") {
-                    change { try await model.client.setActiveSlot(index) }
+                // These rows used to sit bare at the Form root (and the "HF"/"LF"
+                // sections below used to be empty header-only Sections with their
+                // real content as bare rows after them) -- same bug as ConnectView:
+                // rows outside any Section don't reliably pick up the cascaded
+                // listRowBackground from .phreakBackground().
+                Section {
+                    Button(index == model.active ? "Active slot" : "Make active") {
+                        change { try await model.client.setActiveSlot(index) }
+                    }
+                    .disabled(index == model.active)
                 }
-                .disabled(index == model.active)
                 section("HF", Phreak.cyan, .hf, s.hfType, s.hfEnabled, TagType.hf, $hfNick)
                 section("LF", Phreak.amber, .lf, s.lfType, s.lfEnabled, TagType.lf, $lfNick)
                 if index == model.active, let p = LFProtocol.of(s.lfType), p.set != nil {
-                    NavigationLink("Edit LF ID") { LFEmuView(proto: p) }
+                    Section {
+                        NavigationLink("Edit LF ID") { LFEmuView(proto: p) }
+                    }
                 }
             }
         }
@@ -69,8 +78,7 @@ struct SlotDetailView: View {
     @ViewBuilder
     private func section(_ title: String, _ tint: Color, _ sense: Sense, _ type: UInt16, _ on: Bool,
                          _ types: [UInt16], _ nick: Binding<String>) -> some View {
-        Section { } header: { SectionLabel(title, title == "HF" ? "wave.3.right" : "antenna.radiowaves.left.and.right", tint) }
-        Group {
+        Section {
             LabeledContent("Type", value: TagType.name(type))
             // same as the SFOS app: a new type resets the slot data
             Menu("Set type (resets data)") {
@@ -83,7 +91,7 @@ struct SlotDetailView: View {
                 set: { v in change { try await model.client.setEnabled(index, sense, v) } }))
             TextField("Nickname", text: nick)
                 .onSubmit { change { try await model.client.setNick(index, sense, nick.wrappedValue) } }
-        }
+        } header: { SectionLabel(title, title == "HF" ? "wave.3.right" : "antenna.radiowaves.left.and.right", tint) }
     }
 
     private func change(_ op: @escaping @MainActor () async throws -> Void) {

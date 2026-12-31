@@ -43,8 +43,6 @@ struct PassportView: View {
     }
 }
 
-/// Rejsekort (Danish Calypso-based transit card) — thin ISO14443-B reader-APDU
-/// wrapper; the card itself uses the Calypso application the Danish operators issue.
 /// Rejsekort (Danish travel card) reader. This is a MIFARE Classic card read
 /// over ISO14443-A, NOT Calypso/ISO14443-B — ported directly from the
 /// Sailfish app's qml/pages/RejsekortPage.qml (reverse-engineered from the
