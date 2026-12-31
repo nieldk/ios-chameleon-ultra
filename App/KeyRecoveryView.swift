@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import ChameleonKit
 
 // MARK: - MIFARE Classic key recovery: Nested, Darkside, Autopwn.
@@ -269,5 +270,94 @@ struct AutopwnView: View {
             }
         }
         log.append("Final: \(found.count)/\(total) keys found")
+    }
+}
+
+// MARK: - mfkey32 — detection log -> PC commands
+//
+// Enable detection logging (MF1View's "Log authentications" toggle), let a real
+// reader authenticate against the emulated card, then generate mfkey32v2 command
+// lines to run on a PC. The app doesn't solve mfkey32 on-device — neither does the
+// Sailfish client; it only produces nt/nr/ar pairs for the `mfkey32v2` CLI tool.
+//
+// Note: the firmware's nfc_tag_mf1_auth_log_t (nfc_mf1.h) is a PACKED 18-byte
+// struct — block(1) + flags(1) + uid(4) + nt(4) + nr(4) + ar(4) — confirmed against
+// current upstream. ChameleonKit's mf1DetectionLog() already parses it correctly;
+// only non-nested entries carry a usable mfkey32v2 pair.
+struct Mfkey32View: View {
+    @EnvironmentObject var model: AppModel
+    @State private var entryCount: UInt32?
+    @State private var log: [MF1Auth] = []
+    @State private var commands: [String] = []
+    @State private var status = "No log read yet."
+
+    var body: some View {
+        Form {
+            Section {
+                Text("Enable \"Log authentications\" in MIFARE Classic settings, let a real reader "
+                     + "authenticate against the emulated card, then read the log here to generate "
+                     + "mfkey32v2 command lines to run on a PC.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                PrimaryActionButton(title: "Get Log Count", systemImage: "number", tint: Phreak.cyan) {
+                    model.run {
+                        let d = [UInt8](try await model.client.send(.mf1DetectionCount).data)
+                        guard d.count >= 4 else { return }
+                        entryCount = (UInt32(d[0]) << 24) | (UInt32(d[1]) << 16) | (UInt32(d[2]) << 8) | UInt32(d[3])
+                    }
+                }
+                if let entryCount { Text("\(entryCount) record(s) in log").font(.footnote).foregroundStyle(.secondary) }
+                PrimaryActionButton(title: "Read Log & Build Commands", systemImage: "list.bullet.rectangle", tint: Phreak.cyan) {
+                    model.run {
+                        log = try await model.client.mf1DetectionLog()
+                        buildCommands()
+                    }
+                }
+            }
+            Section("Status") {
+                Text(status).font(.footnote).foregroundStyle(.secondary)
+            }
+            if !commands.isEmpty {
+                OutputLinesCard(title: "PC Commands — mfkey32v2", tint: Phreak.cyan, lines: commands)
+                PrimaryActionButton(title: "Copy All Commands", systemImage: "doc.on.clipboard", tint: Phreak.cyan) {
+                    UIPasteboard.general.string = commands.joined(separator: "\n")
+                    status = "\(commands.count) command(s) copied to clipboard"
+                }
+            }
+        }
+        .navigationTitle("mfkey32")
+        .phreakBackground()
+    }
+
+    private func buildCommands() {
+        let nonNested = log.filter { !$0.nested }
+        let nestedCount = log.count - nonNested.count
+
+        let uniqueNt = Set(log.map { $0.nt })
+        let prngStuck = uniqueNt.count == 1 && log.count > 1
+
+        var groups: [String: [MF1Auth]] = [:]
+        for e in nonNested {
+            let key = "\(e.uid.hex)-\(e.block)-\(e.keyB ? "B" : "A")"
+            groups[key, default: []].append(e)
+        }
+
+        commands = groups.values.compactMap { g -> String? in
+            guard g.count >= 2 else { return nil }
+            let a = g[0], b = g[1]
+            return "# Blk \(a.block) Key \(a.keyB ? "B" : "A") | uid=\(a.uid.hex) | \(g.count) non-nested record(s)\n"
+                 + "mfkey32v2 \(a.uid.hex) \(a.nt.hex) \(a.nr.hex) \(a.ar.hex) \(b.nt.hex) \(b.nr.hex) \(b.ar.hex)"
+        }.sorted()
+
+        var summary = "\(log.count) record(s) total: \(nonNested.count) non-nested, \(nestedCount) nested  |  \(uniqueNt.count) unique nt value(s)"
+        if prngStuck {
+            summary += "\n⚠ PRNG stuck: every session produced the same nt=\(log.first?.nt.hex ?? "?")."
+                     + " mfkey32v2 needs two distinct sessions — clear the log, power-cycle, and re-authenticate."
+        } else if nestedCount > 0 && nonNested.isEmpty {
+            summary += "\n⚠ All records are nested (secondary) authentications. Capture the FIRST"
+                     + " authentication to each sector: clear the log, then present the card as the reader first powers on."
+        } else if commands.isEmpty {
+            summary += "\nNeed at least 2 non-nested records for the same uid/block/key to form a pair."
+        }
+        status = summary
     }
 }
