@@ -61,13 +61,29 @@ struct ConnectView: View {
 
     var body: some View {
         List {
+            PhreakHeader(subtitle: "connect a device", tint: Phreak.green)
             Section(ble.state) {
                 ForEach(ble.devices) { d in
+                    // Plain Button, not PrimaryActionButton: this is a
+                    // dynamic list of found devices, not a single fixed
+                    // action, so it keeps the row/disclosure shape -- but it
+                    // still needs its own listRowBackground, since that
+                    // doesn't reliably cascade from the List root to a
+                    // Section's rows otherwise (the exact bug that left the
+                    // two buttons below rendering with the system's plain
+                    // white/green style instead of the app's).
                     Button(d.name.isEmpty ? d.id.uuidString : d.name) { ble.connect(d) }
+                        .listRowBackground(Phreak.card)
                 }
             }
-            Button("Scan for devices") { ble.scan() }
-            Button("Demo device") { model.startDemo() }
+            Section {
+                PrimaryActionButton(title: "Scan for Devices", systemImage: "antenna.radiowaves.left.and.right", tint: Phreak.cyan) {
+                    ble.scan()
+                }
+                PrimaryActionButton(title: "Demo Device", systemImage: "sparkles", tint: Phreak.violet) {
+                    model.startDemo()
+                }
+            }
         }
         .navigationTitle("Chameleon Ultra")
         .phreakBackground()
