@@ -5,6 +5,8 @@ struct ScanView: View {
     @EnvironmentObject var model: AppModel
     @State private var lines: [String] = []
     @State private var scanning = false
+    @State private var lastTags: [HF14ATag] = []
+    @State private var lockStatus = ""
 
     var body: some View {
         List {
@@ -13,6 +15,31 @@ struct ScanView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             if !lines.isEmpty { OutputLinesCard(tint: Phreak.cyan, lines: lines) }
+            if lastTags.count > 1 {
+                Section {
+                    ForEach(Array(lastTags.enumerated()), id: \.offset) { _, tag in
+                        Button("Lock to UID \(tag.uid.hex)") {
+                            model.run {
+                                try await model.client.hf14aLockUid(uid: tag.uid, sak: tag.sak, atqa: tag.atqa)
+                                lockStatus = "Locked to \(tag.uid.hex) -- clear it when done"
+                            }
+                        }
+                    }
+                    if !lockStatus.isEmpty {
+                        Text(lockStatus).font(.footnote).foregroundStyle(.secondary)
+                        Button("Clear UID Lock", role: .destructive) {
+                            model.run {
+                                try await model.client.hf14aUnlockUid()
+                                lockStatus = ""
+                            }
+                        }
+                    }
+                } header: {
+                    SectionLabel("Multiple Tags -- Pin One", "target", Phreak.amber)
+                } footer: {
+                    Text("Pins scan/raw-mode tag selection to one UID so attacks don't land on a different tag when more than one is in the field. Global firmware state -- always clear it when done.")
+                }
+            }
             // Every nav row below used to sit bare at the List root, outside any
             // Section -- the same bug ConnectView had: .phreakBackground()'s
             // cascaded listRowBackground doesn't reliably reach a row that isn't
@@ -68,7 +95,9 @@ struct ScanView: View {
                     lines = []
                     model.run {
                         defer { scanning = false }
-                        lines = try await model.client.scanHF14A().map {
+                        let tags = try await model.client.scanHF14A()
+                        lastTags = tags
+                        lines = tags.map {
                             "UID \($0.uid.hex)  ATQA \($0.atqa.hex)  SAK \(String(format: "%02X", $0.sak))"
                                 + ($0.ats.isEmpty ? "" : "  ATS \($0.ats.hex)")
                         }

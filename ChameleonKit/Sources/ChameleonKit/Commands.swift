@@ -4,6 +4,10 @@ public struct DeviceInfo: Equatable {
     public var version = "", git = "", chipID = "", model = ""
     public var millivolts = 0, percent = 0
     public init() {}
+
+    /// Ultra has an LF antenna, Lite doesn't (matches the Sailfish app's
+    /// isUltra property, which gates all LF scan/clone/emulate UI).
+    public var isUltra: Bool { model.contains("Ultra") }
 }
 
 public struct Slot: Identifiable, Equatable {

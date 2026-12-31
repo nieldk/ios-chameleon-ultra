@@ -101,6 +101,7 @@ struct ConnectView: View {
 struct DeviceView: View {
     @EnvironmentObject var model: AppModel
     private let columns = [GridItem(.flexible()), GridItem(.flexible())]
+    @State private var heap = ""
 
     var body: some View {
         ScrollView {
@@ -121,6 +122,16 @@ struct DeviceView: View {
                         infoRow("Git", model.info.git)
                         infoRow("Chip ID", model.info.chipID)
                         infoRow("Battery", "\(model.info.percent) % (\(model.info.millivolts) mV)")
+                        if heap.isEmpty {
+                            Button("Check Heap") {
+                                model.run {
+                                    let h = try await model.client.freeMemory()
+                                    heap = "\(h.free / 1024) KB free / \(h.total / 1024) KB total"
+                                }
+                            }.font(.caption)
+                        } else {
+                            infoRow("Heap", heap)
+                        }
                     }
                 }
 

@@ -37,6 +37,15 @@ extension Client {
         _ = try await send(.wipeFds, Data(), timeout: 10, ok: [Status.success])
     }
 
+    public struct HeapInfo: Sendable { public let free: UInt32, total: UInt32 }
+
+    /// Device heap usage (chameleon_cmd.py's get_free_memory: "!II" free/total).
+    public func freeMemory() async throws -> HeapInfo {
+        let d = [UInt8](try await send(.getFreeMemory, Data(), ok: [Status.success]).data)
+        guard d.count >= 8 else { throw ClientError.badReply }
+        return HeapInfo(free: rd32(d[0..<4]), total: rd32(d[4..<8]))
+    }
+
     public struct BleBenchResult: Sendable { public let totalBytes: Int, elapsedMs: Int }
 
     /// Link-throughput probe: asks the device to return `nbytes` (<=4096) in

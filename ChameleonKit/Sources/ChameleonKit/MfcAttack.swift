@@ -77,6 +77,25 @@ extension Client {
         return r.data[0]
     }
 
+    /// Pins the device's own tag-select logic (scan/auto-select, and
+    /// hf14aRaw's auto-select option) to one known tag by UID instead of it
+    /// running blind anticollision and landing on whichever tag answers
+    /// first -- lets mf1DetectPrng/mf1DetectNtDist and magic-card probes
+    /// target one specific already-enumerated tag safely when more than one
+    /// tag is in the field. Matches chameleon_cmd.py's hf14a_lock_uid.
+    /// This is global firmware state, not scoped to one command -- always
+    /// call unlockUid() when done.
+    public func hf14aLockUid(uid: Data, sak: UInt8 = 0, atqa: Data = Data([0, 0])) async throws {
+        guard [4, 7, 10].contains(uid.count), atqa.count == 2 else { throw ClientError.badReply }
+        let cascade = UInt8((uid.count - 1) / 3)
+        let d = Data([cascade, UInt8(uid.count)]) + uid + Data([sak]) + atqa
+        _ = try await send(.hf14aLockUid, d, ok: [Status.success])
+    }
+
+    public func hf14aUnlockUid() async throws {
+        _ = try await send(.hf14aLockUid, Data(), ok: [Status.success])
+    }
+
     public func mf1DarksideAcquire(block: UInt8, type: MfcKeyType, firstRecover: Bool, syncMax: UInt8) async throws -> (DarksideStatus, DarksideResult?) {
         let d = Data([type.rawValue, block, firstRecover ? 1 : 0, syncMax])
         let r = try await send(.mf1DarksideAcquire, d, timeout: Double(syncMax) * 10 + 5, ok: [Status.hfOK])
