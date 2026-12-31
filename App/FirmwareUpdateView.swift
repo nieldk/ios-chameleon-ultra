@@ -30,6 +30,11 @@ struct FirmwareUpdateView: View {
                 Text("The device reboots into its Nordic Secure DFU bootloader and disconnects from this app — that's expected.")
                     .font(.footnote).foregroundStyle(.secondary)
                 PrimaryActionButton(title: "Enter Bootloader", systemImage: "arrow.triangle.2.circlepath", tint: Phreak.amber) {
+                    // The device disconnects as soon as it reboots into the
+                    // bootloader -- that's expected, not a dropped link, so
+                    // keep the app on this screen instead of snapping back
+                    // to the connect screen (see AppModel.dfuInProgress).
+                    model.dfuInProgress = true
                     model.client.enterBootloader()
                 }
             } header: { SectionLabel("1. Enter DFU Mode", "arrow.triangle.2.circlepath", Phreak.amber) }
@@ -43,6 +48,12 @@ struct FirmwareUpdateView: View {
         }
         .navigationTitle("Firmware Update")
         .phreakBackground()
+        .onDisappear {
+            // Safety net for "entered the bootloader, then backed out
+            // without ever picking a package": don't leave the app
+            // permanently believing a DFU flash is in flight.
+            if dfu.progress == 0 { model.dfuInProgress = false }
+        }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.zip]) { result in
             switch result {
             case .success(let url):
@@ -50,6 +61,7 @@ struct FirmwareUpdateView: View {
                 Task {
                     let accessed = url.startAccessingSecurityScopedResource()
                     defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                    defer { model.dfuInProgress = false }
                     do { try await dfu.run(packageURL: url) }
                     catch { self.error = error.localizedDescription }
                 }

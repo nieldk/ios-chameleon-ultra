@@ -20,7 +20,7 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if model.connected {
+            if model.connected || model.dfuInProgress {
                 TabView(selection: $tab) {
                     NavigationStack { DeviceView() }.tint(Phreak.green)
                         .tabItem { Label("Device", systemImage: "cpu") }.tag(0)

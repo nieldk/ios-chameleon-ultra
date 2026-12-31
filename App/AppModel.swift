@@ -15,6 +15,14 @@ final class AppModel: ObservableObject {
     @Published var active = 0
     @Published var error: String?
 
+    /// Set while FirmwareUpdateView is driving a DFU flash. Entering the
+    /// Nordic bootloader deliberately disconnects the main BLE link (it's
+    /// the whole point -- the device reboots into DfuClient's own, separate
+    /// CoreBluetooth connection to flash it), so `connected` flipping to
+    /// false here must NOT snap the UI back to ConnectView and abandon the
+    /// in-flight flash the way an unexpected drop should.
+    @Published var dfuInProgress = false
+
     /// MIFARE Classic keys recovered this session (Autopwn/Nested/Darkside/manual),
     /// deduplicated. Persisted to disk via saveFoundKeys()/loadFoundKeys(), mirroring
     /// the Sailfish app's chameleon-found.keys workflow.
