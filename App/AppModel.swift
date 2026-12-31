@@ -15,6 +15,47 @@ final class AppModel: ObservableObject {
     @Published var active = 0
     @Published var error: String?
 
+    /// MIFARE Classic keys recovered this session (Autopwn/Nested/Darkside/manual),
+    /// deduplicated. Persisted to disk via saveFoundKeys()/loadFoundKeys(), mirroring
+    /// the Sailfish app's chameleon-found.keys workflow.
+    @Published var foundKeys: Set<Data> = []
+
+    func addFoundKeys<S: Sequence>(_ keys: S) where S.Element == Data {
+        for k in keys where k.count == 6 { foundKeys.insert(k) }
+    }
+
+    private var foundKeysFileURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("chameleon-found.keys")
+    }
+
+    /// Writes all session-found keys to disk, one uppercase hex key per line
+    /// (plus a leading "# ..." comment), matching the Sailfish app's file format
+    /// so a dump can be shared between the two clients.
+    @discardableResult
+    func saveFoundKeys() -> Bool {
+        guard !foundKeys.isEmpty else { return false }
+        let text = "# ios-chameleon-ultra found keys\n"
+            + foundKeys.sorted { $0.hex < $1.hex }.map { $0.hex }.joined(separator: "\n") + "\n"
+        return (try? text.write(to: foundKeysFileURL, atomically: true, encoding: .utf8)) != nil
+    }
+
+    /// Loads keys previously saved by saveFoundKeys() (or compatible with the
+    /// Sailfish app's chameleon-found.keys: one 12-hex-char key per line, "#" comments
+    /// and anything else ignored), merging them into foundKeys. Returns the keys loaded.
+    @discardableResult
+    func loadFoundKeys() -> [Data] {
+        guard let text = try? String(contentsOf: foundKeysFileURL, encoding: .utf8) else { return [] }
+        var loaded: [Data] = []
+        for rawLine in text.split(separator: "\n") {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            guard line.count == 12, !line.hasPrefix("#"), let d = bytes(line, 6) else { continue }
+            loaded.append(d)
+        }
+        addFoundKeys(loaded)
+        return loaded
+    }
+
     init() {
         ble.onReady = { [weak self] n in
             guard let self else { return }

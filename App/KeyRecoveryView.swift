@@ -72,6 +72,7 @@ struct NestedAttackView: View {
                                      disabled: authuid == nil || samples.isEmpty) {
                     guard let authuid, let dist else { return }
                     candidates = MfcCrypto.nestedRecover(authuid: authuid, dist: dist, samples: samples)
+                    model.addFoundKeys(candidates)
                 }
                 PrimaryActionButton(title: "Clear Samples", systemImage: "trash", tint: Phreak.red, disabled: samples.isEmpty) {
                     samples = []; candidates = []
@@ -131,6 +132,7 @@ struct DarksideAttackView: View {
                             let found = MfcCrypto.darksideRecover(samples: samples)
                             if !found.isEmpty {
                                 candidates = found
+                                model.addFoundKeys(candidates)
                                 status = "Recovered after \(round) round(s)"
                                 return
                             }
@@ -196,16 +198,20 @@ struct AutopwnView: View {
         let ntLevel = try await model.client.mf1DetectPrng()
         log.append("PRNG: \(HfAttacksView.prngText(ntLevel))")
 
-        // Default-key dictionary across every sector/key-type (mf1DefaultKeys
-        // already leads with the factory FF key).
+        // Default-key dictionary (mf1DefaultKeys, factory FF key first) plus any
+        // keys recovered earlier this session and saved to the found-keys file.
         let mask = mf1SectorMask(sectorCount)
-        for key in mf1DefaultKeys {
+        var seen = Set(mf1DefaultKeys)
+        let dict = mf1DefaultKeys + model.foundKeys.filter { seen.insert($0).inserted }
+        if model.foundKeys.count > 0 { log.append("Dictionary: \(mf1DefaultKeys.count) default + \(model.foundKeys.count) found-key(s)") }
+        for key in dict {
             if found.count >= total { break }
             let hits = try await model.client.mf1CheckKeysOfSectors(mask: mask, keys: [key])
             for h in hits where h.sector < sectorCount {
                 found[h.sector * 2 + (h.type == .a ? 0 : 1)] = h.key
             }
         }
+        model.addFoundKeys(found.values)
         log.append("Dictionary pass: \(found.count)/\(total) keys found")
         if found.count == total { log.append("All keys found"); return }
 
@@ -226,6 +232,7 @@ struct AutopwnView: View {
                     for h in hits where h.sector < sectorCount {
                         found[h.sector * 2 + (h.type == .a ? 0 : 1)] = h.key
                     }
+                    model.addFoundKeys(found.values)
                     break
                 }
             }
@@ -263,6 +270,7 @@ struct AutopwnView: View {
                         for h in hits where h.sector < sectorCount {
                             found[h.sector * 2 + (h.type == .a ? 0 : 1)] = h.key
                         }
+                        model.addFoundKeys(found.values)
                     }
                 }
             } else if ntLevel == 2 {
@@ -359,5 +367,84 @@ struct Mfkey32View: View {
             summary += "\nNeed at least 2 non-nested records for the same uid/block/key to form a pair."
         }
         status = summary
+    }
+}
+
+// MARK: - Dictionary: save/load found keys, check a tag against the merged dictionary
+//
+// Mirrors the Sailfish app's "chameleon-found.keys" workflow: keys recovered by
+// Autopwn/Nested/Darkside are collected in AppModel.foundKeys for the rest of the
+// session; this screen persists them to disk and lets a loaded file's keys (or
+// another client's export, since the file format is the same) be checked against
+// a tag directly.
+struct DictionaryView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var status = ""
+    @State private var checkResults: [String] = []
+    @State private var checking = false
+
+    private var dictionary: [Data] {
+        var seen = Set(mf1DefaultKeys)
+        return mf1DefaultKeys + model.foundKeys.filter { seen.insert($0).inserted }
+    }
+
+    var body: some View {
+        Form {
+            Section("Dictionary") {
+                Text("\(mf1DefaultKeys.count) default key(s) + \(model.foundKeys.count) found key(s) "
+                     + "= \(dictionary.count) total").font(.footnote).foregroundStyle(.secondary)
+                if !model.foundKeys.isEmpty {
+                    OutputLinesCard(title: "Found This Session", tint: Phreak.cyan,
+                                    lines: model.foundKeys.sorted { $0.hex < $1.hex }.map { $0.hex })
+                }
+            }
+            Section("Found Keys File") {
+                PrimaryActionButton(title: "Save Found Keys", systemImage: "square.and.arrow.down",
+                                     tint: Phreak.cyan, disabled: model.foundKeys.isEmpty) {
+                    let ok = model.saveFoundKeys()
+                    status = ok ? "\(model.foundKeys.count) key(s) saved to chameleon-found.keys"
+                                 : "Save failed"
+                }
+                PrimaryActionButton(title: "Load Found Keys File", systemImage: "square.and.arrow.up", tint: Phreak.cyan) {
+                    let loaded = model.loadFoundKeys()
+                    status = loaded.isEmpty
+                        ? "No found-keys file yet — save found keys first"
+                        : "\(loaded.count) key(s) loaded and merged into the dictionary"
+                }
+                PrimaryActionButton(title: "Clear Session Found Keys", systemImage: "trash", tint: Phreak.red,
+                                     disabled: model.foundKeys.isEmpty) {
+                    model.foundKeys = []
+                    status = "Session found keys cleared"
+                }
+                if !status.isEmpty { Text(status).font(.footnote).foregroundStyle(.secondary) }
+            }
+            Section("Check Tag Against Dictionary") {
+                PrimaryActionButton(title: checking ? "Checking…" : "Check All Sectors", systemImage: "key.viewfinder",
+                                     tint: Phreak.cyan, disabled: checking) {
+                    checking = true
+                    checkResults = []
+                    model.run {
+                        defer { checking = false }
+                        let tags = try await model.client.scanHF14A()
+                        guard let tag = tags.first else { checkResults = ["No tag found"]; return }
+                        let (name, sectorCount) = mf1SizeFromSAK(tag.sak)
+                        let mask = mf1SectorMask(sectorCount)
+                        var found: [Int: Data] = [:]
+                        for key in dictionary {
+                            let hits = try await model.client.mf1CheckKeysOfSectors(mask: mask, keys: [key])
+                            for h in hits where h.sector < sectorCount {
+                                found[h.sector * 2 + (h.type == .a ? 0 : 1)] = h.key
+                            }
+                        }
+                        model.addFoundKeys(found.values)
+                        checkResults = ["\(name), UID \(tag.uid.hex) — \(found.count)/\(sectorCount * 2) keys found"]
+                            + found.keys.sorted().map { keyTableLine($0 / 2, $0 % 2 == 0 ? .a : .b, found[$0]!) }
+                    }
+                }
+            }
+            if !checkResults.isEmpty { OutputLinesCard(title: "Result", tint: Phreak.cyan, lines: checkResults) }
+        }
+        .navigationTitle("Dictionary")
+        .phreakBackground()
     }
 }

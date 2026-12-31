@@ -21,6 +21,7 @@ struct ScanView: View {
             navRow("Nested Attack", "arrow.triangle.branch") { NestedAttackView() }
             navRow("Darkside Attack", "bolt.shield") { DarksideAttackView() }
             navRow("mfkey32 (detection log -> PC commands)", "doc.text.magnifyingglass") { Mfkey32View() }
+            navRow("Dictionary (save/load found keys)", "character.book.closed") { DictionaryView() }
             navRow("Raw 14A / Sniff", "waveform") { Hf14ARawView() }
             navRow("Static Response (HF14A-4 / EMV)", "creditcard") { Hf14a4View() }
             navRow("MFU/NTAG (password-authed)", "tag.fill") { MfuNtagView() }
