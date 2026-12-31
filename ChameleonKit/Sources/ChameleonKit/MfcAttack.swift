@@ -313,6 +313,66 @@ extension Client {
         return (r.data[0], bits, r.data.suffix(from: 3))
     }
 
+    // MARK: Magic-card generation probe
+
+    public enum MagicGen: String, Sendable { case gen1a, gen4gdm = "gen4-gdm", gen3, gen4gtu = "gen4-gtu" }
+
+    /// Probes for a magic/backdoor MIFARE Classic card: Gen1a (classic
+    /// 0x40/0x43 backdoor wakeup+auth), Gen4/GDM (the same shape with
+    /// 0x20/0x23), Gen3 (one-shot APDU unlock, re-locks itself after),
+    /// Gen4/GTU (config-block read with the default all-zero password).
+    /// Ported from cli_hf_mf.py's identify_magic_gen() byte-for-byte (same
+    /// opts/timeouts/command bytes at every step) -- the Sailfish C++ original
+    /// is a signal-driven state machine only because Qt's BLE round trips are
+    /// async callbacks; Swift's async/await expresses the same four-probe
+    /// chain directly, no step enum needed.
+    ///
+    /// `targetUid` (exactly 4 bytes), when given, lets each probe verify
+    /// block 0 against a specific card's UID when more than one tag may be
+    /// in the field; without it, an ACK alone is trusted, matching
+    /// identify_magic_gen()'s own single-tag fallback.
+    public func identifyMagicGen(targetUid: Data? = nil) async throws -> MagicGen? {
+        if let u = targetUid, u.count != 4 { throw ClientError.badReply }
+        var wakeup = Raw14AOptions(); wakeup.appendCrc = false; wakeup.autoSelect = false
+        wakeup.keepField = true; wakeup.checkResponseCrc = false
+        var readBlock = Raw14AOptions(); readBlock.autoSelect = false; readBlock.keepField = true
+        var dropField = Raw14AOptions(); dropField.waitResponse = false; dropField.appendCrc = false
+        dropField.autoSelect = false; dropField.keepField = false; dropField.checkResponseCrc = false
+        var gen34 = Raw14AOptions(); gen34.activateField = false
+
+        func ack(_ d: Data?) -> Bool { d?.first == 0x0A }
+
+        func probe(wake: UInt8, verify: UInt8, result: MagicGen) async -> MagicGen? {
+            let stage1 = try? await hf14aRaw(wakeup, data: Data([wake]), bitlen: 7, timeoutMs: 500)
+            guard ack(stage1) else { _ = try? await hf14aRaw(dropField, timeoutMs: 200); return nil }
+            var outcome: MagicGen?
+            if targetUid == nil {
+                outcome = result
+            } else {
+                let stage2 = try? await hf14aRaw(wakeup, data: Data([verify]), bitlen: 7, timeoutMs: 500)
+                if ack(stage2) {
+                    let block0 = try? await hf14aRaw(readBlock, data: Data([0x30, 0x00]), timeoutMs: 200)
+                    if let b = block0, b.count >= 4, b.prefix(4) == targetUid { outcome = result }
+                }
+            }
+            _ = try? await hf14aRaw(dropField, timeoutMs: 200)
+            return outcome
+        }
+
+        if let r = await probe(wake: 0x40, verify: 0x43, result: .gen1a) { return r }
+        if let r = await probe(wake: 0x20, verify: 0x23, result: .gen4gdm) { return r }
+
+        if let gen3 = try? await hf14aRaw(gen34, data: Data([0x90, 0xFB, 0xCC, 0xCC, 0x00]), timeoutMs: 1000),
+           gen3.count >= 2, gen3.suffix(2) == Data([0x90, 0x00]) {
+            return .gen3
+        }
+        if let gen4 = try? await hf14aRaw(gen34, data: Data([0xCF, 0x00, 0x00, 0x00, 0x00, 0xC6]), timeoutMs: 1000),
+           !gen4.isEmpty {
+            return .gen4gtu
+        }
+        return nil
+    }
+
     public func hf14a4SetAntiColl(uid: Data, atqa: Data, sak: UInt8, ats: Data) async throws {
         let d = Data([UInt8(uid.count)]) + uid + atqa + Data([sak, UInt8(ats.count)]) + ats
         _ = try await send(.hf14a4SetAntiColl, d, ok: [Status.success])

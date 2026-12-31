@@ -38,6 +38,12 @@ struct HfExtrasView: View {
                 PrimaryActionButton(title: "Read Emulation Image (77B)", systemImage: "doc.text", tint: Phreak.cyan) {
                     model.run { output = try await model.client.st25tbGetEmuData().hex }
                 }
+                PrimaryActionButton(title: "Load Real Card into Current Slot", systemImage: "square.and.arrow.down.on.square", tint: Phreak.amber) {
+                    model.run {
+                        let r = try await model.client.st25tbLoadToSlot()
+                        output = "Loaded into slot \(r.slot + 1): UID \(r.uid.hex), chip ID 0x\(String(r.chipId, radix: 16))"
+                    }
+                }
             }
             Section("ST25TA (Type 4A / NDEF)") {
                 PrimaryActionButton(title: "Get Info", systemImage: "info.circle", tint: Phreak.cyan) {

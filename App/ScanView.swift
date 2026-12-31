@@ -7,6 +7,7 @@ struct ScanView: View {
     @State private var scanning = false
     @State private var lastTags: [HF14ATag] = []
     @State private var lockStatus = ""
+    @State private var magicGenStatus = ""
 
     var body: some View {
         List {
@@ -15,6 +16,28 @@ struct ScanView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             if !lines.isEmpty { OutputLinesCard(tint: Phreak.cyan, lines: lines) }
+            if !lastTags.isEmpty {
+                Section {
+                    ForEach(Array(lastTags.enumerated()), id: \.offset) { _, tag in
+                        Button("Identify Magic Gen -- \(tag.uid.hex)") {
+                            model.run {
+                                // Only pass a target UID when disambiguating among
+                                // several tags -- matches HfScanPage.qml's own
+                                // page.enumCards.length > 1 ? c.uid : "" choice,
+                                // which lets the single-tag case trust an ACK alone.
+                                let target = lastTags.count > 1 ? tag.uid : nil
+                                let gen = try await model.client.identifyMagicGen(targetUid: target)
+                                magicGenStatus = gen.map { "\(tag.uid.hex): \($0.rawValue)" } ?? "\(tag.uid.hex): not a recognized magic card"
+                            }
+                        }
+                    }
+                    if !magicGenStatus.isEmpty { Text(magicGenStatus).font(.footnote).foregroundStyle(.secondary) }
+                } header: {
+                    SectionLabel("Magic Card Identification", "wand.and.stars", Phreak.violet)
+                } footer: {
+                    Text("Probes for Gen1a, Gen4/GDM, Gen3 and Gen4/GTU backdoor variants, in that order, stopping at the first match.")
+                }
+            }
             if lastTags.count > 1 {
                 Section {
                     ForEach(Array(lastTags.enumerated()), id: \.offset) { _, tag in

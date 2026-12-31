@@ -100,6 +100,16 @@ public final class DemoTransport: Transport {
         case .ioProxDecodeRaw: return ok([0x26, 0x01, 0, 0] + [UInt8](d.prefix(8)))
         case .getFreeMemory: return ok(be32(96 * 1024) + be32(256 * 1024))
         case .hf14aLockUid: return ok([])
+        case .st25tbScan:
+            // uid(8) chipId(1) known(1) total(1) blocks(17*4) -- known product,
+            // full 17 blocks, so st25tbLoadToSlot()'s "known + all 17 blocks"
+            // guard passes in Demo mode too (this case had no canned reply
+            // before, so both the plain scan button and load-to-slot would
+            // have thrown Status.success instead of the hfOK this binding
+            // requires).
+            let blocks = (0..<17).flatMap { i in [UInt8(i), UInt8(i), UInt8(i), UInt8(i)] }
+            return ok([0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x11, 0x22, 0x33, 0x0B, 1, 17] + blocks, Status.hfOK)
+        case .st25tbSetEmuData: return ok([], Status.hfOK)
         case .mf0UlcAuth: return ok([], Status.hfOK)
         case .mf0UlcRead where d.count >= 2: return ok([UInt8](repeating: 0, count: Int(d[d.count - 1]) * 4), Status.hfOK)
         case .mf0UlcWrite: return ok([], Status.hfOK)

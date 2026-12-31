@@ -232,6 +232,33 @@ extension Client {
         _ = try await send(.st25tbSetEmuData, image, ok: [Status.hfOK])
     }
 
+    /// Scans a real ST25TB card and loads it into the current slot for
+    /// emulation in one step: GET_ACTIVE_SLOT, ST25TB_SCAN, SET_SLOT_TAG_TYPE
+    /// + SET_SLOT_DATA_DEFAULT + SET_SLOT_ENABLE (all three via the existing
+    /// Client.initSlot), then ST25TB_SET_EMU_DATA. Ported from
+    /// ChameleonBle::st25tbLoadToSlot/stLoadStep -- that's a 5-step signal
+    /// chain only because of Qt's async BLE round trips; the steps and their
+    /// data dependencies are identical here, just sequential awaits.
+    ///
+    /// Requires a known product code and all 17 blocks (matches the
+    /// Sailfish check) -- an unknown/partial scan throws rather than loading
+    /// a card the firmware can't emulate correctly.
+    @discardableResult
+    public func st25tbLoadToSlot() async throws -> (slot: Int, uid: Data, chipId: UInt8) {
+        let slot = try await activeSlot()
+        let scan = try await st25tbScan()
+        guard scan.known, scan.blocks.count == 17 else { throw ClientError.badReply }
+        // Image byte order: UID reversed from the scan reply's wire order,
+        // then the 17 blocks as scanned, then chip ID last -- verified
+        // against ChameleonBle::stLoadStep's own byte-by-byte image build.
+        var image = Data(scan.uid.reversed())
+        for b in scan.blocks { image += b }
+        image.append(scan.chipId)
+        try await initSlot(slot, .hf, type: 4000) // ST25TB512-AT
+        try await st25tbSetEmuData(image)
+        return (slot, scan.uid, scan.chipId)
+    }
+
     // MARK: DESFire (reader-mode auth + emulated-credential blob)
 
     private static let desfireChunk = 1024
