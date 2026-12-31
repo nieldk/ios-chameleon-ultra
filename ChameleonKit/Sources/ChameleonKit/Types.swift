@@ -56,6 +56,8 @@ public enum Cmd: UInt16 {
     case st25tbScan = 2025, hf14bCtsDump = 2026, hf14b4ReaderApdu = 2027
     case hf14b4EmrtdBac = 2029, hf14b4EmrtdPace = 2030, hf14b4EmrtdSm = 2032
     case st25taGetInfo = 4055, st25taReadNdef = 4056, st25taWriteNdef = 4047, st25taSetConfig = 4048
+    case hf14aPassiveRecv = 2023
+    case mfplusGetInfo = 4049, mfplusWritePerso = 4050, mf1MagicAuth = 4051, mfplusCommitPerso = 4052
     case st25tbSetEmuData = 4053, st25tbGetEmuData = 4054
     case desfireSetCredential = 6006, desfireGetCredential = 6007, desfireGetInfo = 6008
     case desfireFactoryBlank = 6009, desfireGetStats = 6011

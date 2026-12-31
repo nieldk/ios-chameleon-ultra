@@ -285,6 +285,34 @@ extension Client {
         _ = try await send(.hf14a4ApduSend, d, ok: [Status.success])
     }
 
+    // MARK: Magic-card generic auth, passive sniff gate test
+
+    /// Raw reader-side auth against a magic (backdoor) card's own command byte
+    /// -- e.g. 0x80 for Gen1a/GDM-style magic auth -- rather than the normal
+    /// 0x60/0x61 MIFARE Classic auth. `keepField` leaves the antenna on
+    /// afterwards for a follow-up hf14aRaw command (e.g. the magic write
+    /// sequence), matching cmd_processor_mf1_magic_auth's own `keep_field`
+    /// byte and its antenna-on/auth/antenna-off sequence in app_cmd.c.
+    public func mf1MagicAuth(type: UInt8, block: UInt8, key6: Data, keepField: Bool = false) async throws {
+        guard key6.count == 6 else { throw ClientError.badReply }
+        let d = Data([type, block]) + key6 + Data([keepField ? 1 : 0])
+        _ = try await send(.mf1MagicAuth, d, ok: [Status.hfOK])
+    }
+
+    /// Listen-only: with our own field off, wait up to `timeoutMs` for one
+    /// card -> reader frame under an external reader's field (uplink sniff
+    /// gate test). Returns nil if nothing was heard in time -- matches
+    /// cmd_processor_hf14a_passive_recv, which replies STATUS_HF_TAG_NO with
+    /// no data in that case rather than erroring.
+    public func hf14aPassiveRecv(timeoutMs: UInt16 = 2000) async throws -> (errReg: UInt8, bits: Int, data: Data)? {
+        let r = try await send(.hf14aPassiveRecv, Data(be16(timeoutMs)),
+                                timeout: Double(timeoutMs) / 1000 + 2, ok: [Status.hfOK, Status.hfNoTag])
+        guard r.status == Status.hfOK else { return nil }
+        guard r.data.count >= 3 else { throw ClientError.badReply }
+        let bits = (Int(r.data[1]) << 8) | Int(r.data[2])
+        return (r.data[0], bits, r.data.suffix(from: 3))
+    }
+
     public func hf14a4SetAntiColl(uid: Data, atqa: Data, sak: UInt8, ats: Data) async throws {
         let d = Data([UInt8(uid.count)]) + uid + atqa + Data([sak, UInt8(ats.count)]) + ats
         _ = try await send(.hf14a4SetAntiColl, d, ok: [Status.success])

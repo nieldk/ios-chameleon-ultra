@@ -166,6 +166,59 @@ extension Client {
         _ = try await send(.st25taSetConfig, payload, ok: [Status.success])
     }
 
+    // MARK: MIFARE Plus SL3 personalization (Ultra-only -- firmware guards this
+    // behind PROJECT_DESFIRE_EMULATION since it shares the DESFire crypto
+    // module; use Client.DeviceInfo.isUltra to gate the UI).
+
+    /// level: MFPLUS_LEVEL_SL0/SL1/SL3 (0/1/3). blockMax: 256 (2K) or 1024 (4K).
+    public func mfplusGetInfo() async throws -> (level: UInt8, blockMax: UInt16) {
+        let r = try await send(.mfplusGetInfo, Data(), ok: [Status.success])
+        guard r.data.count >= 3 else { throw ClientError.badReply }
+        // Little-endian here, unlike most of this codebase's be16 wire fields --
+        // verified against cmd_processor_mfplus_get_info in app_cmd.c, which
+        // packs out[1]=low-byte, out[2]=high-byte of block_max directly.
+        let blockMax = UInt16(r.data[1]) | (UInt16(r.data[2]) << 8)
+        return (r.data[0], blockMax)
+    }
+
+    /// Key number: "master"/"config"/"l3switch" for the three mandatory admin
+    /// keys (CardMasterKey/CardConfigKey/L3SwitchKey), "<sector>:a"/"<sector>:b"
+    /// for a per-sector key, or a raw 4 hex digit key number (0x40xx / 0x90xx)
+    /// -- same mnemonic scheme as the CLI, ground-truthed against
+    /// nfc_tag_mfplus_write_perso's addr_hi/addr_lo switch in nfc_mfplus.c.
+    public static func mfplusKeyNumber(_ addr: String) -> UInt16? {
+        let a = addr.trimmingCharacters(in: .whitespaces).lowercased()
+        if a == "master" { return 0x9000 }
+        if a == "config" { return 0x9001 }
+        if a == "l3switch" { return 0x9003 }
+        if a.contains(":") {
+            let parts = a.split(separator: ":", maxSplits: 1)
+            guard parts.count == 2, let sector = UInt16(parts[0]), sector < 40,
+                  parts[1] == "a" || parts[1] == "b" else { return nil }
+            return 0x4000 + sector * 2 + (parts[1] == "b" ? 1 : 0)
+        }
+        guard a.count == 4, let v = UInt16(a, radix: 16) else { return nil }
+        return v
+    }
+
+    /// Writes one sector key or admin key while the card is still SL0
+    /// (factory/pre-perso state). `keyNumber` from mfplusKeyNumber(_:).
+    @discardableResult
+    public func mfplusWritePerso(keyNumber: UInt16, key16: Data) async throws -> UInt8 {
+        guard key16.count == 16 else { throw ClientError.badReply }
+        let d = Data([UInt8(keyNumber >> 8), UInt8(keyNumber & 0xFF)]) + key16
+        let r = try await send(.mfplusWritePerso, d, ok: [Status.success])
+        return r.data.first ?? 0
+    }
+
+    /// Switches SL0 -> SL3 once the three mandatory admin keys have all been
+    /// written via mfplusWritePerso. No payload.
+    @discardableResult
+    public func mfplusCommitPerso() async throws -> UInt8 {
+        let r = try await send(.mfplusCommitPerso, Data(), ok: [Status.success])
+        return r.data.first ?? 0
+    }
+
     // MARK: ST25TB emulation image (used by the slot system, 77 bytes)
 
     public static let st25tbImageSize = 77
