@@ -111,6 +111,9 @@ struct DeviceView: View {
                     NavigationLink { PebbleBridgeView(bridge: model.pebbleBridge) } label: {
                         GridTileLabel(title: "Pebble Bridge", systemImage: "applewatch", tint: Phreak.violet)
                     }
+                    NavigationLink { DebugLogView() } label: {
+                        GridTileLabel(title: "Debug Log", systemImage: "terminal", tint: Phreak.cyan)
+                    }
                     GridTile(title: "Disconnect", systemImage: "xmark.circle", tint: Phreak.red) {
                         model.disconnect()
                     }

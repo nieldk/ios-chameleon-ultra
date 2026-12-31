@@ -67,6 +67,10 @@ public enum Cmd: UInt16 {
     case hf14a4ApduRecv = 6000, hf14a4ApduSend = 6001, hf14a4SetAntiColl = 6002
     case hf14a4StaticResp = 6003, hf14a4ReaderApdu = 6004, hf14a4EmvScan = 6005
     case hf14a4StaticRespInfo = 6014, hf14a4StaticRespDump = 6015
+
+    // debug log / bootloader diagnostics / flash records (Phreakbyte-only)
+    case logGetStatus = 1047, logSetLevel = 1048, logRead = 1049, logClear = 1050
+    case blInfo = 1057, fdsList = 1058, fdsRead = 1059
 }
 
 public enum Status {
