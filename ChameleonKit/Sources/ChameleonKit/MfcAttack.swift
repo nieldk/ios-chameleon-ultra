@@ -209,6 +209,21 @@ extension Client {
         return r.data
     }
 
+    /// Reader-mode: polls for a real card, then anticoll+SELECT+AUTH it with
+    /// the given key, capturing every wire frame (same buffer format as
+    /// hf14aSniff: BE16 bit-count header per frame, bit15 = card->reader).
+    /// Status is the frame's own status, not embedded in the data: hfOK on a
+    /// successful auth, hfNoTag if no card answered, something else if the
+    /// card answered but the auth failed -- the caller still gets back
+    /// whatever frames were captured before the failure.
+    public func hf14aAuthTrace(block: UInt8, keyType: MfcKeyType, key: Data, timeoutMs: Int = 5000) async throws -> (status: UInt16, frames: Data) {
+        guard key.count == 6 else { throw ClientError.badReply }
+        let ms = UInt16(max(1, min(30000, timeoutMs)))
+        let payload = Data([keyType.rawValue, block]) + key + Data(be16(ms))
+        let r = try await send(.hf14aAuthTrace, payload, timeout: Double(ms) / 1000 + 3, ok: [Status.hfOK, Status.hfNoTag, 0x03])
+        return (r.status, r.data)
+    }
+
     public func lfSniff(timeoutMs: Int = 2000, passive: Bool = false) async throws -> Data {
         let ms = UInt16(max(1, min(10000, timeoutMs)))
         let r = try await send(.lfSniff, Data(be16(ms)) + Data([passive ? 1 : 0]), timeout: Double(ms) / 1000 + 2, ok: [Status.lfOK])

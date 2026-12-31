@@ -31,6 +31,12 @@ public extension Client {
         return s
     }
 
+    // Raw bitstream of BE16 command ids the device reports as supported;
+    // decodeCapabilities(_:) in Hf14aTrace.swift turns this into readable text.
+    func deviceCapabilities() async throws -> Data {
+        try await send(.getDeviceCapabilities).data
+    }
+
     func sleepTimeout() async throws -> UInt8 {
         guard let b = try await send(.getSleepTimeout).data.first else { throw ClientError.badReply }
         return b

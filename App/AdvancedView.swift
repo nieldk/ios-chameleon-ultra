@@ -12,6 +12,9 @@ struct AdvancedView: View {
     @State private var resultHex = ""
     @State private var optedIn = false
     @State private var selected: StandaloneMode = .disabled
+    @State private var resultData = Data()
+    @State private var authSessions: [StandaloneAuthTraceSession] = []
+    @State private var capabilities = ""
 
     var modes: [StandaloneMode] {
         guard !available.isEmpty else { return StandaloneMode.allCases }
@@ -63,13 +66,42 @@ struct AdvancedView: View {
             } header: { SectionLabel("Control", "playpause.fill", Phreak.red) }
             Section {
                 PrimaryActionButton(title: "Drain Result", systemImage: "tray.and.arrow.down", tint: Phreak.red) {
-                    model.run { resultHex = try await model.client.standaloneDrainResult().hex }
+                    model.run {
+                        resultData = try await model.client.standaloneDrainResult()
+                        resultHex = resultData.hex
+                        // Auth trace / emulation trace both pack a sequence of
+                        // [session][status][len][hf14aSniff-format frames] records --
+                        // decode them when that's the mode currently selected.
+                        authSessions = (selected == .authTrace || selected == .emulTrace)
+                            ? parseStandaloneAuthTraceBuffer(resultData) : []
+                    }
                 }
                 PrimaryActionButton(title: "Clear Result", systemImage: "trash", tint: Phreak.red) {
-                    model.run { try await model.client.standaloneClearResult() }
+                    model.run { try await model.client.standaloneClearResult(); resultData = Data(); authSessions = [] }
                 }
             } header: { SectionLabel("Result Buffer", "tray.full", Phreak.red) }
             if !resultHex.isEmpty { OutputCard(tint: Phreak.red, text: resultHex) }
+            if !authSessions.isEmpty {
+                Section {
+                    ForEach(authSessions) { s in
+                        let statusText = s.status == 0 ? "OK" : s.status == 1 ? "auth failed" : s.status == 3 ? "no tag" : "status \(s.status)"
+                        let nonces = extractHf14aNonces(s.frames)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Session \(s.num): \(statusText), \(s.frames.count) frame(s)").font(.caption.weight(.semibold))
+                            ForEach(nonces) { n in
+                                Text(n.at.isEmpty ? "nt=\(n.nt) nr=\(n.nr) ar=\(n.ar)" : "mfkey64 \(n.uid) \(n.nt) \(n.nr) \(n.ar) \(n.at)")
+                                    .font(.caption2.monospaced()).textSelection(.enabled)
+                            }
+                        }
+                    }
+                } header: { SectionLabel("Captured Sessions", "list.bullet.rectangle", Phreak.amber) }
+            }
+            Section {
+                PrimaryActionButton(title: "Get Device Capabilities", systemImage: "list.bullet.clipboard", tint: Phreak.red) {
+                    model.run { capabilities = decodeCapabilities(try await model.client.deviceCapabilities()) }
+                }
+                if !capabilities.isEmpty { OutputCard(tint: Phreak.red, text: capabilities) }
+            } header: { SectionLabel("Capabilities", "cpu", Phreak.red) }
         }
         .navigationTitle("Advanced / Standalone")
         .phreakBackground()

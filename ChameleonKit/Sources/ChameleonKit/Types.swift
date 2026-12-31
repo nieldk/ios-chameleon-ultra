@@ -7,7 +7,7 @@ public enum Cmd: UInt16 {
     case setSlotEnable = 1006, setSlotTagNick = 1007, slotDataConfigSave = 1009
     case getDeviceChipID = 1011, getGitVersion = 1017, getActiveSlot = 1018
     case getSlotInfo = 1019, getEnabledSlots = 1023, getBatteryInfo = 1025
-    case getDeviceModel = 1033, getAllSlotNicks = 1038
+    case getDeviceModel = 1033, getDeviceCapabilities = 1035, getAllSlotNicks = 1038
     case hf14aScan = 2000
     case em410xScan = 3000, hidProxScan = 3002, vikingScan = 3004
     case em410xSetEmuID = 5000, em410xGetEmuID = 5001
@@ -47,6 +47,7 @@ public enum Cmd: UInt16 {
     case mf1AuthOneKeyBlock = 2007, mf1ReadOneBlock = 2008, mf1WriteOneBlock = 2009
     case hf14aRaw = 2010, mf1ManipulateValueBlock = 2011, mf1CheckKeysOfSectors = 2012
     case mf1HardNestedAcquire = 2013, mf1CheckKeysOnBlock = 2015
+    case hf14aAuthTrace = 2017
     case mf0UlcAuth = 2018, mf0UlcRead = 2019, hf14aSniff = 2020, mf0UlcWrite = 2021, mf0UlcSetKey = 2022
     case hf14bScan = 2024, lfSniff = 3031
     case st25tbScan = 2025, hf14bCtsDump = 2026, hf14b4ReaderApdu = 2027

@@ -30,6 +30,7 @@ struct ScanView: View {
                 navRow("mfkey32 (detection log -> PC commands)", "doc.text.magnifyingglass") { Mfkey32View() }
                 navRow("Dictionary (save/load found keys)", "character.book.closed") { DictionaryView() }
                 navRow("Raw 14A / Sniff", "waveform") { Hf14ARawView() }
+                navRow("HF Trace (frame decode, auth trace, mfkey64)", "key.radiowaves.forward") { Hf14aTraceView() }
                 navRow("Static Response (HF14A-4 / EMV)", "creditcard") { Hf14a4View() }
                 navRow("MFU/NTAG (password-authed)", "tag.fill") { MfuNtagView() }
                 navRow("HF Extras (14B/ST25TA/ST25TB/DESFire)", "square.stack.3d.up") { HfExtrasView() }
