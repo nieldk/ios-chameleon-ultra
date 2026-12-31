@@ -7,18 +7,19 @@ struct EmulatorView: View {
 
     var body: some View {
         List {
+            PhreakHeader(subtitle: "active-slot emulation", tint: Phreak.violet)
             if let s = model.slots.first(where: { $0.id == model.active }) {
-                Section("Active slot \(s.id + 1)") {
-                    LabeledContent("HF", value: TagType.name(s.hfType))
-                    LabeledContent("LF", value: TagType.name(s.lfType))
-                }
+                Section { } header: { SectionLabel("Active Slot \(s.id + 1)", "square.grid.2x2.fill", Phreak.violet) }
+                LabeledContent("HF", value: TagType.name(s.hfType))
+                LabeledContent("LF", value: TagType.name(s.lfType))
+                Section { } header: { SectionLabel("Edit", "pencil", Phreak.violet) }
                 if let p = LFProtocol.of(s.lfType), p.set != nil {
-                    NavigationLink("LF ID") { LFEmuView(proto: p) }
+                    NavigationLink { LFEmuView(proto: p) } label: { Label("LF ID", systemImage: "antenna.radiowaves.left.and.right").foregroundStyle(Phreak.amber) }
                 }
-                if s.lfType == 400 { NavigationLink("Hitag2 pages") { Hitag2View() } }
-                if s.hfType >= 1000 && s.hfType < 4000 { NavigationLink("UID, ATQA, SAK, ATS") { AntiCollView() } }
-                if mf1Blocks(s.hfType) > 0 { NavigationLink("MIFARE Classic") { MF1View(blocks: mf1Blocks(s.hfType)) } }
-                if (1100...1108).contains(s.hfType) { NavigationLink("Ultralight / NTAG") { MFUView() } }
+                if s.lfType == 400 { NavigationLink { Hitag2View() } label: { Label("Hitag2 pages", systemImage: "lock.rectangle").foregroundStyle(Phreak.amber) } }
+                if s.hfType >= 1000 && s.hfType < 4000 { NavigationLink { AntiCollView() } label: { Label("UID, ATQA, SAK, ATS", systemImage: "number").foregroundStyle(Phreak.cyan) } }
+                if mf1Blocks(s.hfType) > 0 { NavigationLink { MF1View(blocks: mf1Blocks(s.hfType)) } label: { Label("MIFARE Classic", systemImage: "square.stack.3d.up.fill").foregroundStyle(Phreak.cyan) } }
+                if (1100...1108).contains(s.hfType) { NavigationLink { MFUView() } label: { Label("Ultralight / NTAG", systemImage: "tag.fill").foregroundStyle(Phreak.cyan) } }
             }
         }
         .navigationTitle("Emulator")

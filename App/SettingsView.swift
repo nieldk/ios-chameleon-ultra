@@ -13,6 +13,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            PhreakHeader(subtitle: "device settings", tint: Phreak.green)
             if old != nil {
                 Section("Buttons") {
                     button("A short", $new.buttonA)

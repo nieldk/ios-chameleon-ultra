@@ -22,7 +22,8 @@ struct AdvancedView: View {
 
     var body: some View {
         Form {
-            Section("Current mode") {
+            PhreakHeader(subtitle: "standalone modes", tint: Phreak.red)
+            Section {
                 if let current {
                     Text(current.mode.displayName)
                     if let fds = current.fds {
@@ -31,28 +32,28 @@ struct AdvancedView: View {
                     }
                 }
                 Button("Refresh") { model.run { current = try await model.client.standaloneGetMode() } }
-            }
-            Section("Select mode") {
+            } header: { SectionLabel("Current Mode", "cpu", Phreak.red) }
+            Section {
                 Toggle("I understand destructive modes (auto-clone / read-replay)", isOn: $optedIn)
                 ForEach(modes, id: \.self) { m in
                     Button(m.displayName) {
                         model.run { current = try await model.client.standaloneSetMode(m, hostOptedIn: optedIn) }
                     }
                 }
-            }
-            Section("Control") {
+            } header: { SectionLabel("Select Mode", "list.bullet", Phreak.red) }
+            Section {
                 Button("Trigger (arm + fire)") { model.run { try await model.client.standaloneTrigger() } }
                 Button("Disarm") { model.run { try await model.client.standaloneDisarm() } }
                 Button("Status") { model.run { status = try await model.client.standaloneGetStatus() } }
                 ForEach(status, id: \.0) { k, v in
                     HStack { Text(k).foregroundStyle(.secondary); Spacer(); Text(v) }.font(.footnote)
                 }
-            }
-            Section("Result buffer") {
+            } header: { SectionLabel("Control", "playpause.fill", Phreak.red) }
+            Section {
                 Button("Drain result") { model.run { resultHex = try await model.client.standaloneDrainResult().hex } }
                 Button("Clear result", role: .destructive) { model.run { try await model.client.standaloneClearResult() } }
                 if !resultHex.isEmpty { Mono(resultHex) }
-            }
+            } header: { SectionLabel("Result Buffer", "tray.full", Phreak.red) }
         }
         .navigationTitle("Advanced / Standalone")
         .task { try? await load() }

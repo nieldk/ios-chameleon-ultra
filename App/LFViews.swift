@@ -7,28 +7,26 @@ struct LFView: View {
 
     var body: some View {
         List {
-            Section {
-                Button("Search all protocols") {
-                    result = "Searching"
-                    model.run {
-                        result = ""
-                        let r = try await model.client.searchLF()
-                        let p = LFProtocol.of(r.type)
-                        result = "\(TagType.name(r.type))  \(p?.format(r.id) ?? r.id.hex)"
-                    }
+            PhreakHeader(subtitle: "low frequency", tint: Phreak.amber)
+            Section { } header: { SectionLabel("Search", "magnifyingglass", Phreak.amber) }
+            Button {
+                result = "Searching"
+                model.run {
+                    result = ""
+                    let r = try await model.client.searchLF()
+                    let p = LFProtocol.of(r.type)
+                    result = "\(TagType.name(r.type))  \(p?.format(r.id) ?? r.id.hex)"
                 }
-                if !result.isEmpty { Mono(result) }
+            } label: { Label("Search all protocols", systemImage: "antenna.radiowaves.left.and.right").foregroundStyle(Phreak.amber) }
+            if !result.isEmpty { Mono(result) }
+            Section { } header: { SectionLabel("Read & Clone", "doc.on.doc", Phreak.amber) }
+            ForEach(LFProtocol.all) { p in
+                NavigationLink { LFProtocolView(proto: p) } label: { Label(p.name, systemImage: "waveform.path").foregroundStyle(Phreak.amber) }
             }
-            Section("Read and clone") {
-                ForEach(LFProtocol.all) { p in
-                    NavigationLink(p.name) { LFProtocolView(proto: p) }
-                }
-            }
-            Section("Chips") {
-                NavigationLink("T55xx") { T55View() }
-                NavigationLink("Hitag2") { Hitag2View() }
-                NavigationLink("EM4x05 / 4x69") { EM4x05View() }
-            }
+            Section { } header: { SectionLabel("Chips", "memorychip", Phreak.violet) }
+            NavigationLink { T55View() } label: { Label("T55xx", systemImage: "square.3.layers.3d") }
+            NavigationLink { Hitag2View() } label: { Label("Hitag2", systemImage: "lock.rectangle") }
+            NavigationLink { EM4x05View() } label: { Label("EM4x05 / 4x69", systemImage: "cpu") }
         }
         .navigationTitle("LF")
     }

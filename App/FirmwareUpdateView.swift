@@ -12,7 +12,8 @@ struct FirmwareUpdateView: View {
 
     var body: some View {
         Form {
-            Section("Current firmware") {
+            PhreakHeader(subtitle: "secure DFU over BLE", tint: Phreak.amber)
+            Section {
                 Button("Read versions") {
                     model.run {
                         bootloaderVersion = try? await model.client.getBootloaderVersion()
@@ -21,20 +22,20 @@ struct FirmwareUpdateView: View {
                 }
                 if let v = bootloaderVersion { Text("Bootloader: \(v)") }
                 if let v = appVersion { Text("App version counter: \(v)") }
-            }
-            Section("1. Enter DFU mode") {
+            } header: { SectionLabel("Current Firmware", "info.circle", Phreak.amber) }
+            Section {
                 Text("The device reboots into its Nordic Secure DFU bootloader and disconnects from this app — that's expected.")
                     .font(.footnote).foregroundStyle(.secondary)
                 Button("Enter bootloader") { model.client.enterBootloader() }
-            }
-            Section("2. Flash a firmware package") {
+            } header: { SectionLabel("1. Enter DFU Mode", "arrow.triangle.2.circlepath", Phreak.amber) }
+            Section {
                 Text("Pick the .zip DFU package produced by the firmware's build.sh (manifest.json + .dat + .bin).")
                     .font(.footnote).foregroundStyle(.secondary)
                 Button("Choose package and flash…") { picking = true }
                 ProgressView(value: dfu.progress)
                 Text(dfu.status).font(.footnote).foregroundStyle(.secondary)
-                if let error { Text(error).font(.footnote).foregroundStyle(.red) }
-            }
+                if let error { Text(error).font(.footnote).foregroundStyle(Phreak.red) }
+            } header: { SectionLabel("2. Flash a Firmware Package", "square.and.arrow.down", Phreak.amber) }
         }
         .navigationTitle("Firmware Update")
         .fileImporter(isPresented: $picking, allowedContentTypes: [.zip]) { result in

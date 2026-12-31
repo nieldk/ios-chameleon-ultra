@@ -8,7 +8,9 @@ struct ScanView: View {
 
     var body: some View {
         List {
-            Button("Scan HF 14A") {
+            PhreakHeader(subtitle: "high frequency", tint: Phreak.cyan)
+            Section { } header: { SectionLabel("Scan", "wave.3.right", Phreak.cyan) }
+            Button {
                 scanning = true
                 lines = []
                 model.run {
@@ -18,28 +20,31 @@ struct ScanView: View {
                             + ($0.ats.isEmpty ? "" : "  ATS \($0.ats.hex)")
                     }
                 }
-            }
+            } label: { Label("Scan HF 14A", systemImage: "antenna.radiowaves.left.and.right").foregroundStyle(Phreak.cyan) }
             .disabled(scanning)
-            Button("Scan HF 14B") {
+            Button {
                 model.run {
                     let (atqb, attrib) = try await model.client.hf14bScan()
                     lines = ["14B ATQB \(atqb.hex)" + (attrib.map { "  Attrib \(String(format: "%02X", $0))" } ?? "")]
                 }
-            }
-            Section("Result") {
-                ForEach(lines, id: \.self) { Mono($0) }
-            }
-            Section("Attacks & raw access") {
-                NavigationLink("MFC Attacks (keys, darkside, dump)") { HfAttacksView() }
-                NavigationLink("Raw 14A / Sniff") { Hf14ARawView() }
-                NavigationLink("Static Response (HF14A-4 / EMV)") { Hf14a4View() }
-                NavigationLink("MFU/NTAG (password-authed)") { MfuNtagView() }
-                NavigationLink("HF Extras (14B/ST25TA/ST25TB/DESFire)") { HfExtrasView() }
-                NavigationLink("Passport (ICAO 9303)") { PassportView() }
-                NavigationLink("Rejsekort") { RejsekortView() }
-                NavigationLink("Advanced / Standalone (GDB, Logic, DebugLog, …)") { AdvancedView() }
-            }
+            } label: { Label("Scan HF 14B", systemImage: "antenna.radiowaves.left.and.right").foregroundStyle(Phreak.cyan) }
+            Section { ForEach(lines, id: \.self) { Mono($0) } } header: { SectionLabel("Result", "doc.text.magnifyingglass", Phreak.cyan) }
+            Section { } header: { SectionLabel("Attacks & Raw Access", "bolt.shield", Phreak.red) }
+            navRow("MFC Attacks (keys, darkside, dump)", "key.fill") { HfAttacksView() }
+            navRow("Raw 14A / Sniff", "waveform") { Hf14ARawView() }
+            navRow("Static Response (HF14A-4 / EMV)", "creditcard") { Hf14a4View() }
+            navRow("MFU/NTAG (password-authed)", "tag.fill") { MfuNtagView() }
+            navRow("HF Extras (14B/ST25TA/ST25TB/DESFire)", "square.stack.3d.up") { HfExtrasView() }
+            navRow("Passport (ICAO 9303)", "person.text.rectangle") { PassportView() }
+            navRow("Rejsekort", "tram.fill") { RejsekortView() }
+            Section { } header: { SectionLabel("Standalone", "cpu", Phreak.violet) }
+            navRow("Advanced / Standalone (GDB, Logic, DebugLog, …)", "terminal") { AdvancedView() }
         }
         .navigationTitle("HF")
+    }
+
+    @ViewBuilder
+    private func navRow<D: View>(_ title: String, _ icon: String, @ViewBuilder _ dest: () -> D) -> some View {
+        NavigationLink { dest() } label: { Label(title, systemImage: icon).foregroundStyle(Phreak.red) }
     }
 }
