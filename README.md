@@ -8,6 +8,8 @@ Sign and install it with AltStore or Sideloadly.
 
 On a Mac: `brew install xcodegen && xcodegen && open ChameleonUltra.xcodeproj`
 
+See [BUILDING.md](BUILDING.md) for full prerequisites/build/sign/install steps.
+
 ## Status
 - Stage 1: connect, demo device, device info, slots.
 - Stage 2: LF search, read and clone, T55xx read/write/wipe, Hitag2, EM4x05, LF emulation IDs,
@@ -24,8 +26,10 @@ On a Mac: `brew install xcodegen && xcodegen && open ChameleonUltra.xcodeproj`
   standalone mode through the same select/configure/trigger/result surface, so there's one
   screen rather than seven bespoke ones.
 - Stage 5: Firmware update via the Nordic Secure DFU bootloader (enter bootloader, then a
-  CoreBluetooth DFU client flashes an nrfutil-style `.zip` package). Pebble bridging is a
-  separate project (nieldk's Pebble Classic watch app) and out of scope for this iOS app.
+  CoreBluetooth DFU client flashes an nrfutil-style `.zip` package).
+- Pebble bridge: the phone runs the same localhost HTTP relay (127.0.0.1:8765, token-paired)
+  as the Sailfish version's `pebblebridge.cpp`, so the Pebble Classic watch app
+  (nieldk/pebble-ChameleonUltra) talks to the Chameleon Ultra through this iOS app over BLE.
 
 ## Remaining, by SFOS page
 | Stage | Pages |
