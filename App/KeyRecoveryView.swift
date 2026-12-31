@@ -1,0 +1,273 @@
+import SwiftUI
+import ChameleonKit
+
+// MARK: - MIFARE Classic key recovery: Nested, Darkside, Autopwn.
+//
+// The acquire-side commands (mf1NestedAcquire, mf1DarksideAcquire, …) were already
+// wired up elsewhere in the app; what was missing was the actual key-SOLVING math.
+// That now runs on-device via MfcCrypto (a port of PM3's nested/darkside C tools —
+// see ChameleonKit/Sources/CMfcCrypto). Hardnested and static-nested acquisition
+// still work, but solving those still needs a PC with the CLI tools: hardnested's
+// bruteforce is tuned with desktop-CPU bitslicing, and static-nested only matters
+// for a specific backdoor card variant.
+
+private func keyTableLine(_ sector: Int, _ type: MfcKeyType, _ key: Data) -> String {
+    "sector \(sector) key\(type == .a ? "A" : "B"): \(key.hex)"
+}
+
+struct NestedAttackView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var blockKnownHex = "00"
+    @State private var keyKnownHex = "FFFFFFFFFFFF"
+    @State private var knownType: MfcKeyType = .a
+    @State private var blockTargetHex = "04"
+    @State private var targetType: MfcKeyType = .a
+    @State private var authuid: UInt32?
+    @State private var dist: UInt32?
+    @State private var samples: [NestedNt] = []
+    @State private var candidates: [Data] = []
+    @State private var status = ""
+
+    var body: some View {
+        Form {
+            Section("Known key (any already-cracked sector)") {
+                HexField(title: "Known block (1 byte hex)", text: $blockKnownHex)
+                Picker("Known key type", selection: $knownType) {
+                    Text("A").tag(MfcKeyType.a); Text("B").tag(MfcKeyType.b)
+                }.pickerStyle(.segmented)
+                HexField(title: "Known key (6 bytes hex)", text: $keyKnownHex)
+            }
+            Section("Target") {
+                HexField(title: "Target block (1 byte hex)", text: $blockTargetHex)
+                Picker("Target key type", selection: $targetType) {
+                    Text("A").tag(MfcKeyType.a); Text("B").tag(MfcKeyType.b)
+                }.pickerStyle(.segmented)
+            }
+            Section("Nonce distance") {
+                PrimaryActionButton(title: "Detect NT Distance", systemImage: "ruler", tint: Phreak.cyan) {
+                    model.run {
+                        guard let bk = model.bytes(blockKnownHex, 1), let kk = model.bytes(keyKnownHex, 6) else { return }
+                        let r = try await model.client.mf1DetectNtDist(blockKnown: bk[0], typeKnown: knownType, keyKnown: kk)
+                        authuid = r.uid; dist = r.dist
+                        status = "uid=\(String(format: "%08X", r.uid))  dist=\(r.dist)"
+                    }
+                }
+                if !status.isEmpty { Text(status).font(.footnote).foregroundStyle(.secondary) }
+            }
+            Section("Nonces (acquire a few rounds before recovering)") {
+                PrimaryActionButton(title: "Acquire Nonces", systemImage: "antenna.radiowaves.left.and.right",
+                                     tint: Phreak.cyan, disabled: authuid == nil) {
+                    model.run {
+                        guard let bk = model.bytes(blockKnownHex, 1), let kk = model.bytes(keyKnownHex, 6),
+                              let bt = model.bytes(blockTargetHex, 1) else { return }
+                        let more = try await model.client.mf1NestedAcquire(
+                            blockKnown: bk[0], typeKnown: knownType, keyKnown: kk,
+                            blockTarget: bt[0], typeTarget: targetType)
+                        samples += more
+                    }
+                }
+                Text("\(samples.count) nonce sample(s) collected").font(.footnote).foregroundStyle(.secondary)
+                PrimaryActionButton(title: "Recover Key", systemImage: "key.fill", tint: Phreak.cyan,
+                                     disabled: authuid == nil || samples.isEmpty) {
+                    guard let authuid, let dist else { return }
+                    candidates = MfcCrypto.nestedRecover(authuid: authuid, dist: dist, samples: samples)
+                }
+                PrimaryActionButton(title: "Clear Samples", systemImage: "trash", tint: Phreak.red, disabled: samples.isEmpty) {
+                    samples = []; candidates = []
+                }
+            }
+            if !candidates.isEmpty {
+                OutputLinesCard(title: "Candidate Keys", tint: Phreak.cyan, lines: candidates.map { $0.hex })
+            }
+        }
+        .navigationTitle("Nested Attack")
+        .phreakBackground()
+    }
+}
+
+struct DarksideAttackView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var blockHex = "03"
+    @State private var keyType: MfcKeyType = .a
+    @State private var running = false
+    @State private var status = ""
+    @State private var candidates: [Data] = []
+
+    var body: some View {
+        Form {
+            Section("Target (static or weak PRNG only — check Detect PRNG first)") {
+                HexField(title: "Block (1 byte hex)", text: $blockHex)
+                Picker("Key type", selection: $keyType) {
+                    Text("A").tag(MfcKeyType.a); Text("B").tag(MfcKeyType.b)
+                }.pickerStyle(.segmented)
+            }
+            Section {
+                PrimaryActionButton(title: running ? "Running…" : "Run Darkside Attack",
+                                     systemImage: "bolt.shield", tint: Phreak.red, disabled: running) {
+                    guard let b = model.bytes(blockHex, 1) else { return }
+                    running = true
+                    status = "Acquiring…"
+                    candidates = []
+                    model.run {
+                        defer { running = false }
+                        var samples: [DarksideResult] = []
+                        var first = true
+                        // Mirrors the CLI's recover_key(): re-acquire and re-check after
+                        // every round until a key pops out or we give up.
+                        for round in 1...32 {
+                            let (dsStatus, r) = try await model.client.mf1DarksideAcquire(
+                                block: b[0], type: keyType, firstRecover: first, syncMax: 30)
+                            first = false
+                            if dsStatus == .cantFixNt {
+                                status = "PRNG isn't static/weak — darkside doesn't apply to this tag"
+                                return
+                            }
+                            guard let r else {
+                                status = "Round \(round): \(dsStatus), retrying…"
+                                continue
+                            }
+                            samples.append(r)
+                            let found = MfcCrypto.darksideRecover(samples: samples)
+                            if !found.isEmpty {
+                                candidates = found
+                                status = "Recovered after \(round) round(s)"
+                                return
+                            }
+                            status = "Round \(round): \(samples.count) sample(s), no key yet"
+                        }
+                        if candidates.isEmpty { status = "Gave up after 32 rounds — no key recovered" }
+                    }
+                }
+            }
+            if !status.isEmpty { Text(status).font(.footnote).foregroundStyle(.secondary) }
+            if !candidates.isEmpty {
+                OutputLinesCard(title: "Candidate Keys", tint: Phreak.red, lines: candidates.map { $0.hex })
+            }
+        }
+        .navigationTitle("Darkside Attack")
+        .phreakBackground()
+    }
+}
+
+struct AutopwnView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var running = false
+    @State private var log: [String] = []
+    @State private var found: [Int: Data] = [:]   // key index (sector*2 + 0/1 for A/B) -> key
+
+    var body: some View {
+        Form {
+            Section {
+                Text("Scans the card, checks the default-key dictionary and factory FF key, then "
+                     + "escalates to darkside and (for weak-PRNG tags) nested — all on-device, no PC needed. "
+                     + "Hardnested and static-nested tags still need the CLI on a computer.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                PrimaryActionButton(title: running ? "Running…" : "Run Autopwn", systemImage: "bolt.fill",
+                                     tint: Phreak.red, disabled: running) {
+                    running = true
+                    log = []
+                    found = [:]
+                    model.run {
+                        defer { running = false }
+                        try await runAutopwn()
+                    }
+                }
+            }
+            if !log.isEmpty { OutputLinesCard(title: "Progress", tint: Phreak.red, lines: log) }
+            if !found.isEmpty {
+                OutputLinesCard(title: "Found Keys", tint: Phreak.red,
+                                lines: found.keys.sorted().map { idx in
+                                    keyTableLine(idx / 2, idx % 2 == 0 ? .a : .b, found[idx]!)
+                                })
+            }
+        }
+        .navigationTitle("Autopwn")
+        .phreakBackground()
+    }
+
+    private func runAutopwn() async throws {
+        let tags = try await model.client.scanHF14A()
+        guard let tag = tags.first else { log.append("No tag found"); return }
+        let (name, sectorCount) = mf1SizeFromSAK(tag.sak)
+        let total = sectorCount * 2
+        log.append("Type: MIFARE Classic \(name), UID \(tag.uid.hex), SAK \(String(format: "%02X", tag.sak))")
+
+        let ntLevel = try await model.client.mf1DetectPrng()
+        log.append("PRNG: \(HfAttacksView.prngText(ntLevel))")
+
+        // Default-key dictionary across every sector/key-type (mf1DefaultKeys
+        // already leads with the factory FF key).
+        let mask = mf1SectorMask(sectorCount)
+        for key in mf1DefaultKeys {
+            if found.count >= total { break }
+            let hits = try await model.client.mf1CheckKeysOfSectors(mask: mask, keys: [key])
+            for h in hits where h.sector < sectorCount {
+                found[h.sector * 2 + (h.type == .a ? 0 : 1)] = h.key
+            }
+        }
+        log.append("Dictionary pass: \(found.count)/\(total) keys found")
+        if found.count == total { log.append("All keys found"); return }
+
+        if found.isEmpty {
+            log.append("No keys yet — trying darkside on block 3 key A…")
+            var samples: [DarksideResult] = []
+            var first = true
+            for round in 1...32 {
+                let (status, r) = try await model.client.mf1DarksideAcquire(block: 0x03, type: .a, firstRecover: first, syncMax: 30)
+                first = false
+                if status == .cantFixNt { log.append("Darkside: PRNG not static, skipping"); break }
+                guard let r else { continue }
+                samples.append(r)
+                let keys = MfcCrypto.darksideRecover(samples: samples)
+                if let key = keys.first {
+                    log.append("Darkside recovered a key after \(round) round(s)")
+                    let hits = try await model.client.mf1CheckKeysOfSectors(mask: mask, keys: [key])
+                    for h in hits where h.sector < sectorCount {
+                        found[h.sector * 2 + (h.type == .a ? 0 : 1)] = h.key
+                    }
+                    break
+                }
+            }
+            if found.isEmpty {
+                log.append(ntLevel == 0
+                    ? "Darkside failed — static-nested (backdoor card) would be the next step, not available on iOS yet"
+                    : "Darkside failed")
+                return
+            }
+        }
+
+        if found.count < total {
+            if ntLevel == 1 {
+                log.append("Some keys found — running nested for the rest…")
+                guard let (knownIdx, knownKey) = found.first else { return }
+                let knownBlock = UInt8((knownIdx / 2) * 4)
+                let knownType: MfcKeyType = knownIdx % 2 == 0 ? .a : .b
+                let dnt = try await model.client.mf1DetectNtDist(blockKnown: knownBlock, typeKnown: knownType, keyKnown: knownKey)
+                for idx in 0..<total where found[idx] == nil {
+                    let targetBlock = UInt8((idx / 2) * 4)
+                    let targetType: MfcKeyType = idx % 2 == 0 ? .a : .b
+                    var samples: [NestedNt] = []
+                    var recoveredKey: Data?
+                    for _ in 1...6 {
+                        let more = try await model.client.mf1NestedAcquire(
+                            blockKnown: knownBlock, typeKnown: knownType, keyKnown: knownKey,
+                            blockTarget: targetBlock, typeTarget: targetType)
+                        samples += more
+                        let keys = MfcCrypto.nestedRecover(authuid: dnt.uid, dist: dnt.dist, samples: samples)
+                        if keys.count == 1 { recoveredKey = keys[0]; break }
+                    }
+                    if let recoveredKey {
+                        found[idx] = recoveredKey
+                        let hits = try await model.client.mf1CheckKeysOfSectors(mask: mask, keys: [recoveredKey])
+                        for h in hits where h.sector < sectorCount {
+                            found[h.sector * 2 + (h.type == .a ? 0 : 1)] = h.key
+                        }
+                    }
+                }
+            } else if ntLevel == 2 {
+                log.append("Hard/random PRNG — hardnested would be next, not available on iOS yet")
+            }
+        }
+        log.append("Final: \(found.count)/\(total) keys found")
+    }
+}

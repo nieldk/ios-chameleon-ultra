@@ -17,6 +17,9 @@ struct ScanView: View {
             navRow("Clone MIFARE Classic to Slot", "doc.on.doc") { CloneMfcView() }
             Section { } header: { SectionLabel("Attacks & Raw Access", "bolt.shield", Phreak.red) }
             navRow("MFC Attacks (keys, darkside, dump)", "key.fill") { HfAttacksView() }
+            navRow("Autopwn (MFC key recovery)", "bolt.fill") { AutopwnView() }
+            navRow("Nested Attack", "arrow.triangle.branch") { NestedAttackView() }
+            navRow("Darkside Attack", "bolt.shield") { DarksideAttackView() }
             navRow("Raw 14A / Sniff", "waveform") { Hf14ARawView() }
             navRow("Static Response (HF14A-4 / EMV)", "creditcard") { Hf14a4View() }
             navRow("MFU/NTAG (password-authed)", "tag.fill") { MfuNtagView() }

@@ -6,7 +6,8 @@ let package = Package(
     platforms: [.iOS(.v16), .macOS(.v13)],
     products: [.library(name: "ChameleonKit", targets: ["ChameleonKit"])],
     targets: [
-        .target(name: "ChameleonKit"),
+        .target(name: "CMfcCrypto"),
+        .target(name: "ChameleonKit", dependencies: ["CMfcCrypto"]),
         .testTarget(name: "ChameleonKitTests", dependencies: ["ChameleonKit"]),
     ]
 )

@@ -1,0 +1,51 @@
+#ifndef MFC_CRYPTO_H
+#define MFC_CRYPTO_H
+
+#include <stdint.h>
+#include <stdbool.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// One (nt, nt_enc, par) sample from a single mf1_nested_acquire exchange,
+// matching the firmware/CLI wire format exactly (par is the raw byte).
+typedef struct {
+    uint32_t nt;
+    uint32_t ntEnc;
+    uint8_t  par;
+} MfcNestedSample;
+
+// Nested-attack key recovery (PM3 "nested" tool, ported from software/src/nested.c
+// + nested_util.c). authuid/dist come from mf1_detect_nt_dist; samples come from one
+// or more mf1_nested_acquire calls against the same target block/key type (more
+// samples shrink the candidate list, usually to exactly one key).
+// Returns a malloc'd array of candidate keys (6-byte key in the low 48 bits of each
+// uint64_t); caller must free(). NULL / *outCount == 0 if nothing recovered.
+uint64_t *mfc_nested_recover(uint32_t authuid, uint32_t dist,
+                              const MfcNestedSample *samples, uint32_t sampleCount,
+                              uint32_t *outCount);
+
+// One acquisition from mf1_darkside_acquire, matching the firmware/CLI wire format.
+typedef struct {
+    uint32_t nt;
+    uint32_t nr;
+    uint32_t ar;
+    uint64_t parList;
+    uint64_t ksList;
+} MfcDarksideSample;
+
+// Darkside-attack key recovery (PM3 "darkside" tool, ported from software/src/darkside.c
+// + mfkey.c). Pass every acquisition collected so far (the firmware's "first_recover"
+// acquire, then repeat acquires); when a sample's parList == 0 ("parity-zero" tags) the
+// candidates are intersected across calls the same way the PM3 tool does, so pass the
+// FULL running list every time, not just the newest sample.
+// Returns a malloc'd array of 6-byte keys packed into uint64_t, caller must free().
+uint64_t *mfc_darkside_recover(uint32_t uid, const MfcDarksideSample *samples,
+                                uint32_t sampleCount, uint32_t *outCount);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

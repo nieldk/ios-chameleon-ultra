@@ -26,6 +26,19 @@ public let mf1DefaultKeys: [Data] = [
     "A0478CC39091", "533CB6C723F6", "8FD0A4F256E9",
 ].compactMap { Data(hex: $0) }
 
+/// MIFARE Classic variant + sector count from a scanned SAK byte (matches the CLI's
+/// get_mf_size): 0x08/0x01→1K/16, 0x18→4K/40, 0x09→Mini/5, 0x10→2K/32. Unknown SAKs
+/// default to 1K/16, same as the CLI.
+public func mf1SizeFromSAK(_ sak: UInt8) -> (name: String, sectorCount: Int) {
+    switch sak {
+    case 0x18: return ("4K", 40)
+    case 0x08, 0x01: return ("1K", 16)
+    case 0x09: return ("Mini", 5)
+    case 0x10: return ("2K", 32)
+    default: return ("1K (unknown SAK, assumed)", 16)
+    }
+}
+
 /// mask covering (sector, key type) bits 0..<(sectorCount*2) for mf1CheckKeysOfSectors
 public func mf1SectorMask(_ sectorCount: Int) -> Data {
     var bits = [UInt8](repeating: 0, count: 10)
