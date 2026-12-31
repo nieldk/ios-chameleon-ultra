@@ -9,25 +9,9 @@ struct ScanView: View {
     var body: some View {
         List {
             PhreakHeader(subtitle: "high frequency", tint: Phreak.cyan)
-            Section { } header: { SectionLabel("Scan", "wave.3.right", Phreak.cyan) }
-            Button {
-                scanning = true
-                lines = []
-                model.run {
-                    defer { scanning = false }
-                    lines = try await model.client.scanHF14A().map {
-                        "UID \($0.uid.hex)  ATQA \($0.atqa.hex)  SAK \(String(format: "%02X", $0.sak))"
-                            + ($0.ats.isEmpty ? "" : "  ATS \($0.ats.hex)")
-                    }
-                }
-            } label: { Label("Scan HF 14A", systemImage: "antenna.radiowaves.left.and.right").foregroundStyle(Phreak.cyan) }
-            .disabled(scanning)
-            Button {
-                model.run {
-                    let (atqb, attrib) = try await model.client.hf14bScan()
-                    lines = ["14B ATQB \(atqb.hex)" + (attrib.map { "  Attrib \(String(format: "%02X", $0))" } ?? "")]
-                }
-            } label: { Label("Scan HF 14B", systemImage: "antenna.radiowaves.left.and.right").foregroundStyle(Phreak.cyan) }
+            scanHero
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             Section { ForEach(lines, id: \.self) { Mono($0) } } header: { SectionLabel("Result", "doc.text.magnifyingglass", Phreak.cyan) }
             Section { } header: { SectionLabel("Store a Card", "doc.on.doc", Phreak.cyan) }
             navRow("Clone MIFARE Classic to Slot", "doc.on.doc") { CloneMfcView() }
@@ -43,10 +27,51 @@ struct ScanView: View {
             navRow("Advanced / Standalone (GDB, Logic, DebugLog, …)", "terminal") { AdvancedView() }
         }
         .navigationTitle("HF")
+        .phreakBackground()
     }
 
     @ViewBuilder
     private func navRow<D: View>(_ title: String, _ icon: String, @ViewBuilder _ dest: () -> D) -> some View {
         NavigationLink { dest() } label: { Label(title, systemImage: icon).foregroundStyle(Phreak.red) }
+    }
+
+    // "Ready to Scan" hero card: status glyph, then the two scan actions as
+    // one primary button + one secondary, matching the dashboard scan panel.
+    private var scanHero: some View {
+        CardSurface {
+            VStack(spacing: 14) {
+                Image(systemName: scanning ? "antenna.radiowaves.left.and.right" : "wave.3.right.circle")
+                    .font(.system(size: 34))
+                    .foregroundStyle(Phreak.cyan)
+                Text(scanning ? "Scanning…" : "Ready to Scan")
+                    .font(.title3.weight(.bold))
+                Text("Place a card on the device to scan")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                PrimaryActionButton(title: "Scan HF 14A", systemImage: "antenna.radiowaves.left.and.right", disabled: scanning) {
+                    scanning = true
+                    lines = []
+                    model.run {
+                        defer { scanning = false }
+                        lines = try await model.client.scanHF14A().map {
+                            "UID \($0.uid.hex)  ATQA \($0.atqa.hex)  SAK \(String(format: "%02X", $0.sak))"
+                                + ($0.ats.isEmpty ? "" : "  ATS \($0.ats.hex)")
+                        }
+                    }
+                }
+                Button {
+                    model.run {
+                        let (atqb, attrib) = try await model.client.hf14bScan()
+                        lines = ["14B ATQB \(atqb.hex)" + (attrib.map { "  Attrib \(String(format: "%02X", $0))" } ?? "")]
+                    }
+                } label: {
+                    Text("Scan HF 14B").font(.subheadline.weight(.medium))
+                }
+                .foregroundStyle(Phreak.cyan)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
     }
 }

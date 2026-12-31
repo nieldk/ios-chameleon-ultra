@@ -10,6 +10,133 @@ enum Phreak {
     static let violet = Color(red: 0xB0/255, green: 0x6A/255, blue: 0xFF/255) // emulator / slots
     static let red    = Color(red: 0xFF/255, green: 0x4D/255, blue: 0x6D/255) // advanced / destructive
     static let bg     = Color(red: 0x08/255, green: 0x0E/255, blue: 0x10/255)
+
+    // Dashboard card language (dark + indigo accent), layered on top of the
+    // per-area tint colors above, which keep marking HF/LF/slots/etc.
+    static let accent     = Color(red: 0x6C/255, green: 0x5C/255, blue: 0xF2/255)
+    static let accentDeep = Color(red: 0x4E/255, green: 0x42/255, blue: 0xD8/255)
+    static let card       = Color(red: 0x12/255, green: 0x14/255, blue: 0x1C/255)
+    static let cardStroke = Color.white.opacity(0.06)
+}
+
+/// Rounded dark card container, the base surface for every dashboard tile below.
+struct CardSurface<Content: View>: View {
+    var padding: CGFloat = 16
+    var cornerRadius: CGFloat = 20
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Phreak.card, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).stroke(Phreak.cardStroke, lineWidth: 1))
+    }
+}
+
+/// Visual-only square tile content (icon + title), styled after the Easy mode /
+/// Expert mode tiles in the dashboard mock. Wrap in a Button or NavigationLink.
+struct GridTileLabel: View {
+    let title: String
+    let systemImage: String
+    var tint: Color = Phreak.accent
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: systemImage)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(tint)
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, minHeight: 92)
+        .padding(.vertical, 14)
+        .background(Phreak.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Phreak.cardStroke, lineWidth: 1))
+    }
+}
+
+/// Tappable action tile (e.g. Disconnect) — GridTileLabel wrapped in a Button.
+struct GridTile: View {
+    let title: String
+    let systemImage: String
+    var tint: Color = Phreak.accent
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) { GridTileLabel(title: title, systemImage: systemImage, tint: tint) }
+            .buttonStyle(.plain)
+    }
+}
+
+/// Numbered slot card for the Slots grid: status dot, slot number, HF/LF summary.
+struct SlotTile: View {
+    let number: Int
+    let active: Bool
+    let summary: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Circle()
+                    .fill(active ? Phreak.green : Color.secondary.opacity(0.3))
+                    .frame(width: 7, height: 7)
+                Spacer()
+                Image(systemName: "chevron.right.circle.fill")
+                    .foregroundStyle(Phreak.violet)
+            }
+            Spacer(minLength: 0)
+            Text("Slot \(number)").font(.subheadline.weight(.semibold))
+            Text(summary)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
+        .padding(14)
+        .background(Phreak.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Phreak.cardStroke, lineWidth: 1))
+    }
+}
+
+/// Full-width filled action button, e.g. "Read card" / "Scan & Attack".
+struct PrimaryActionButton: View {
+    let title: String
+    var systemImage: String?
+    var disabled = false
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Spacer()
+                if let systemImage { Image(systemName: systemImage) }
+                Text(title).fontWeight(.semibold)
+                Spacer()
+            }
+            .padding(.vertical, 13)
+            .background(disabled ? Phreak.accent.opacity(0.35) : Phreak.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .foregroundStyle(.white)
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+    }
+}
+
+/// Apply the dark dashboard background behind a List/Form/ScrollView root,
+/// so every tab shares the same base even where it keeps a plain-list layout.
+struct PhreakBackground: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .background(Phreak.bg)
+    }
+}
+
+extension View {
+    func phreakBackground() -> some View { modifier(PhreakBackground()) }
 }
 
 /// Small colored wordmark banner dropped at the top of each tab root.

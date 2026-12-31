@@ -38,6 +38,7 @@ struct FirmwareUpdateView: View {
             } header: { SectionLabel("2. Flash a Firmware Package", "square.and.arrow.down", Phreak.amber) }
         }
         .navigationTitle("Firmware Update")
+        .phreakBackground()
         .fileImporter(isPresented: $picking, allowedContentTypes: [.zip]) { result in
             switch result {
             case .success(let url):

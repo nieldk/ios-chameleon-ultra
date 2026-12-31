@@ -39,6 +39,7 @@ struct PassportView: View {
             if !output.isEmpty { Section("Output") { Mono(output) } }
         }
         .navigationTitle("Passport (ICAO 9303)")
+        .phreakBackground()
     }
 }
 
@@ -78,6 +79,7 @@ struct RejsekortView: View {
             }
         }
         .navigationTitle("Rejsekort")
+        .phreakBackground()
     }
 }
 
@@ -130,5 +132,6 @@ struct HfExtrasView: View {
             if !output.isEmpty { Section("Output") { Mono(output) } }
         }
         .navigationTitle("HF Extras (14B/DESFire)")
+        .phreakBackground()
     }
 }

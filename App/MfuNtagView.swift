@@ -47,5 +47,6 @@ struct MfuNtagView: View {
             if !output.isEmpty { Section("Output") { Mono(output) } }
         }
         .navigationTitle("MFU/NTAG (password)")
+        .phreakBackground()
     }
 }

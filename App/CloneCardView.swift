@@ -126,6 +126,7 @@ struct CloneMfcView: View {
             if !status.isEmpty { Section { Text(status) } }
         }
         .navigationTitle("Clone Card")
+        .phreakBackground()
     }
 
     private func readDump(tag: HF14ATag) async throws -> [Data] {

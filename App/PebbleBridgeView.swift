@@ -21,5 +21,6 @@ struct PebbleBridgeView: View {
             } header: { SectionLabel("Pairing", "person.badge.key", Phreak.violet) }
         }
         .navigationTitle("Pebble Bridge")
+        .phreakBackground()
     }
 }

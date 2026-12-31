@@ -62,6 +62,7 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
+        .phreakBackground()
         .task {
             model.run { try await load() }
             // Phreakbyte only, ignored on other firmware

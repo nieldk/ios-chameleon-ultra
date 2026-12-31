@@ -3,35 +3,36 @@ import SwiftUI
 
 struct SlotsView: View {
     @EnvironmentObject var model: AppModel
+    private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
     var body: some View {
-        List {
-            PhreakHeader(subtitle: "slot storage", tint: Phreak.violet)
-            ForEach(model.slots) { s in
-                NavigationLink {
-                    SlotDetailView(index: s.id)
-                } label: {
-                    HStack {
-                        Circle().fill(s.id == model.active ? Phreak.green : Color.secondary.opacity(0.3)).frame(width: 8, height: 8)
-                        VStack(alignment: .leading) {
-                            Text("Slot \(s.id + 1)\(s.id == model.active ? "  ·  active" : "")").bold()
-                            row("HF", Phreak.cyan, s.hfType, s.hfNick, s.hfEnabled)
-                            row("LF", Phreak.amber, s.lfType, s.lfNick, s.lfEnabled)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                PhreakHeader(subtitle: "slot storage", tint: Phreak.violet)
+                LazyVGrid(columns: columns, spacing: 14) {
+                    ForEach(model.slots) { s in
+                        NavigationLink { SlotDetailView(index: s.id) } label: {
+                            SlotTile(number: s.id + 1, active: s.id == model.active, summary: summary(s))
                         }
                     }
                 }
             }
+            .padding(16)
         }
         .navigationTitle("Slots")
+        .background(Phreak.bg)
         .refreshable { model.run { try await model.refresh() } }
     }
 
-    private func row(_ band: String, _ tint: Color, _ type: UInt16, _ nick: String, _ on: Bool) -> some View {
-        HStack(spacing: 4) {
-            Text(band).font(.caption2.weight(.bold)).foregroundStyle(on ? tint : .secondary)
-            Text("\(TagType.name(type))\(nick.isEmpty ? "" : " · " + nick)")
-                .font(.caption)
-                .foregroundStyle(on ? Color.primary : Color.secondary)
+    // "Empty" when neither band holds a tag, otherwise the enabled band(s)' type/nickname.
+    private func summary(_ s: Slot) -> String {
+        let hf = s.hfType == 0 ? nil : "\(TagType.name(s.hfType))\(s.hfNick.isEmpty ? "" : " · \(s.hfNick)")"
+        let lf = s.lfType == 0 ? nil : "\(TagType.name(s.lfType))\(s.lfNick.isEmpty ? "" : " · \(s.lfNick)")"
+        switch (hf, lf) {
+        case (nil, nil): return "Empty"
+        case let (h?, nil): return h
+        case let (nil, l?): return l
+        case let (h?, l?): return "\(h) / \(l)"
         }
     }
 }
@@ -57,6 +58,7 @@ struct SlotDetailView: View {
             }
         }
         .navigationTitle("Slot \(index + 1)")
+        .phreakBackground()
         .onAppear {
             guard let s = model.slots.first(where: { $0.id == index }) else { return }
             hfNick = s.hfNick

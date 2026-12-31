@@ -56,6 +56,7 @@ struct AdvancedView: View {
             } header: { SectionLabel("Result Buffer", "tray.full", Phreak.red) }
         }
         .navigationTitle("Advanced / Standalone")
+        .phreakBackground()
         .task { try? await load() }
     }
 

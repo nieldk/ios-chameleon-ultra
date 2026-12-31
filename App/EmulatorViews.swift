@@ -23,6 +23,7 @@ struct EmulatorView: View {
             }
         }
         .navigationTitle("Emulator")
+        .phreakBackground()
         .refreshable { model.run { try await model.refresh() } }
     }
 }
@@ -49,6 +50,7 @@ struct LFEmuView: View {
             if !status.isEmpty { Text(status) }
         }
         .navigationTitle(proto.name)
+        .phreakBackground()
         .task { model.run { id = proto.format(try await model.client.emuID(proto)) } }
     }
 }
@@ -80,6 +82,7 @@ struct AntiCollView: View {
             if !status.isEmpty { Text(status) }
         }
         .navigationTitle("Anti-collision")
+        .phreakBackground()
         .task {
             model.run {
                 let a = try await model.client.antiColl()
@@ -132,6 +135,7 @@ struct MF1View: View {
             }
         }
         .navigationTitle("MIFARE Classic")
+        .phreakBackground()
         .task { model.run { config = try await model.client.mf1Config() } }
     }
 
@@ -250,6 +254,7 @@ struct MFUView: View {
             }
         }
         .navigationTitle("Ultralight / NTAG")
+        .phreakBackground()
         .task {
             // not every type has a version or signature
             model.run { config = try await model.client.mfuConfig() }

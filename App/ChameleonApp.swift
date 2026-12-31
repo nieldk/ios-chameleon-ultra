@@ -70,29 +70,65 @@ struct ConnectView: View {
             Button("Demo device") { model.startDemo() }
         }
         .navigationTitle("Chameleon Ultra")
+        .phreakBackground()
     }
 }
 
 struct DeviceView: View {
     @EnvironmentObject var model: AppModel
+    private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
     var body: some View {
-        List {
-            PhreakHeader(subtitle: "chameleon ultra control", tint: Phreak.green)
-            Section { } header: { SectionLabel("Device", "cpu", Phreak.green) }
-            LabeledContent("Name", value: model.name)
-            LabeledContent("Model", value: model.info.model)
-            LabeledContent("Firmware", value: model.info.version)
-            LabeledContent("Git", value: model.info.git)
-            LabeledContent("Chip ID", value: model.info.chipID)
-            LabeledContent("Battery", value: "\(model.info.percent) % (\(model.info.millivolts) mV)")
-            Section { } header: { SectionLabel("Tools", "wrench.and.screwdriver", Phreak.green) }
-            NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }
-            NavigationLink { FirmwareUpdateView() } label: { Label("Firmware Update", systemImage: "bolt.fill").foregroundStyle(Phreak.amber) }
-            NavigationLink { PebbleBridgeView(bridge: model.pebbleBridge) } label: { Label("Pebble Bridge", systemImage: "applewatch").foregroundStyle(Phreak.violet) }
-            Button(role: .destructive) { model.disconnect() } label: { Label("Disconnect", systemImage: "xmark.circle") }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                PhreakHeader(subtitle: "chameleon ultra control", tint: Phreak.green)
+
+                CardSurface {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text(model.name).font(.title3.weight(.bold))
+                            Spacer()
+                            Label("\(model.info.percent) %", systemImage: "battery.100")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Phreak.green)
+                        }
+                        infoRow("Model", model.info.model)
+                        infoRow("Firmware", model.info.version)
+                        infoRow("Git", model.info.git)
+                        infoRow("Chip ID", model.info.chipID)
+                        infoRow("Battery", "\(model.info.percent) % (\(model.info.millivolts) mV)")
+                    }
+                }
+
+                Text("Tools").font(.headline).foregroundStyle(.secondary)
+                LazyVGrid(columns: columns, spacing: 14) {
+                    NavigationLink { SettingsView() } label: {
+                        GridTileLabel(title: "Settings", systemImage: "gearshape", tint: Phreak.green)
+                    }
+                    NavigationLink { FirmwareUpdateView() } label: {
+                        GridTileLabel(title: "Firmware Update", systemImage: "bolt.fill", tint: Phreak.amber)
+                    }
+                    NavigationLink { PebbleBridgeView(bridge: model.pebbleBridge) } label: {
+                        GridTileLabel(title: "Pebble Bridge", systemImage: "applewatch", tint: Phreak.violet)
+                    }
+                    GridTile(title: "Disconnect", systemImage: "xmark.circle", tint: Phreak.red) {
+                        model.disconnect()
+                    }
+                }
+            }
+            .padding(16)
         }
         .navigationTitle("Device")
+        .background(Phreak.bg)
         .refreshable { model.run { try await model.refresh() } }
+    }
+
+    private func infoRow(_ label: String, _ value: String) -> some View {
+        HStack {
+            Text(label).foregroundStyle(.secondary)
+            Spacer()
+            Mono(value)
+        }
+        .font(.subheadline)
     }
 }

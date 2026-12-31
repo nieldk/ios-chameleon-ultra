@@ -29,6 +29,7 @@ struct LFView: View {
             NavigationLink { EM4x05View() } label: { Label("EM4x05 / 4x69", systemImage: "cpu") }
         }
         .navigationTitle("LF")
+        .phreakBackground()
     }
 }
 
@@ -66,6 +67,7 @@ struct LFProtocolView: View {
             }
         }
         .navigationTitle(proto.name)
+        .phreakBackground()
         .confirmationDialog("Overwrite the card on the antenna?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Write", role: .destructive) {
                 guard let d = proto.parse(id) else { return }
@@ -162,6 +164,7 @@ struct T55View: View {
             }
         }
         .navigationTitle("T55xx")
+        .phreakBackground()
         .confirmationDialog("Write to the card on the antenna?",
                             isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
                             titleVisibility: .visible) {
@@ -246,6 +249,7 @@ struct Hitag2View: View {
             }
         }
         .navigationTitle("Hitag2")
+        .phreakBackground()
     }
 
     private func read(_ cmd: Cmd, _ text: String, _ n: Int) {
@@ -284,5 +288,6 @@ struct EM4x05View: View {
             }
         }
         .navigationTitle("EM4x05")
+        .phreakBackground()
     }
 }

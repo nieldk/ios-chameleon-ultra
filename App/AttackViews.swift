@@ -75,6 +75,7 @@ struct HfAttacksView: View {
             }
         }
         .navigationTitle("MFC Attacks")
+        .phreakBackground()
     }
 
     static func prngText(_ p: UInt8) -> String {
@@ -133,6 +134,7 @@ struct Hf14ARawView: View {
             }
         }
         .navigationTitle("Raw 14A / Sniff")
+        .phreakBackground()
     }
 }
 
@@ -182,6 +184,7 @@ struct Hf14a4View: View {
             }
         }
         .navigationTitle("Static Response (HF14A-4)")
+        .phreakBackground()
         .task { try? await refresh() }
     }
 
