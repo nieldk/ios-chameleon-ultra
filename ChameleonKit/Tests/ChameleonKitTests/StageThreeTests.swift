@@ -2,6 +2,7 @@ import Testing
 @testable import ChameleonKit
 import Foundation
 
+@MainActor
 struct StageThreeTests {
     @Test func rawAntiCollEncoding() async throws {
         let demo = DemoTransport()
