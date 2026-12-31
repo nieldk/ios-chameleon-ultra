@@ -114,6 +114,9 @@ struct DeviceView: View {
                     NavigationLink { DebugLogView() } label: {
                         GridTileLabel(title: "Debug Log", systemImage: "terminal", tint: Phreak.cyan)
                     }
+                    NavigationLink { LogicAnalyzerView() } label: {
+                        GridTileLabel(title: "Logic Analyser", systemImage: "waveform.path", tint: Phreak.violet)
+                    }
                     GridTile(title: "Disconnect", systemImage: "xmark.circle", tint: Phreak.red) {
                         model.disconnect()
                     }

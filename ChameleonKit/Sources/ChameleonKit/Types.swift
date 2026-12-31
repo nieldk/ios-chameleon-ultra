@@ -71,6 +71,9 @@ public enum Cmd: UInt16 {
     // debug log / bootloader diagnostics / flash records (Phreakbyte-only)
     case logGetStatus = 1047, logSetLevel = 1048, logRead = 1049, logClear = 1050
     case blInfo = 1057, fdsList = 1058, fdsRead = 1059
+
+    // logic analyser (Phreakbyte-only)
+    case logicArm = 3037, logicRead = 3038, logicStop = 3039, logicSpiRead = 3040
 }
 
 public enum Status {
