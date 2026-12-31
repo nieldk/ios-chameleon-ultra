@@ -1,0 +1,128 @@
+import SwiftUI
+import ChameleonKit
+
+/// Ports the Sailfish app's GdbPage, minus two pieces that are genuinely out
+/// of scope for this pass: ARM Thumb-2 disassembly (the Sailfish app bundles
+/// Capstone for that) and hardware breakpoint/watchpoint controls (Z/z --
+/// only meaningful if the firmware was built with CONFIG_GDB_GATEWAY_EXEC,
+/// which can't be confirmed from the host side). Everything else -- arming,
+/// memory read/write, registers, monitor commands, resume, detach -- is a
+/// real GDB Remote Serial Protocol client (ChameleonKit/GdbRsp.swift),
+/// talking the same wire protocol as upstream firmware/utils/gdb_rsp.c,
+/// shown here as a console rather than a register/memory grid.
+struct GdbGatewayView: View {
+    @EnvironmentObject var model: AppModel
+    @StateObject private var session: GdbRspSession
+    @State private var memAddr = "20000000"
+    @State private var memLen = "64"
+    @State private var writeAddr = ""
+    @State private var writeHex = ""
+    @State private var monitorCmd = "info"
+    @State private var registers: [UInt32] = []
+    @State private var memDump = ""
+    @State private var busy = false
+
+    init() {
+        // model isn't available until body renders, so the session is wired
+        // to model.client on first appear below.
+        _session = StateObject(wrappedValue: GdbRspSession(client: Client()))
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                if !session.armed {
+                    Text("Arming switches this device's whole link to raw GDB RSP — "
+                         + "every other screen stops working until you disarm.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    PrimaryActionButton(title: "Arm Gateway", systemImage: "ladybug", tint: Phreak.violet, disabled: busy) {
+                        run { try await session.arm() }
+                    }
+                } else {
+                    Label("Armed — link is GDB RSP", systemImage: "ladybug.fill")
+                        .foregroundStyle(Phreak.violet)
+                    HStack {
+                        Button("monitor disarm") { run { _ = try await session.monitor("disarm"); session.leaveLocally() } }
+                        Spacer()
+                        Button("Force local disconnect") { session.leaveLocally() }.foregroundStyle(Phreak.red)
+                    }
+                    .disabled(busy)
+                }
+            } header: { SectionLabel("Gateway", "ladybug", Phreak.violet) }
+
+            if session.armed {
+                Section("Monitor Command") {
+                    TextField("e.g. info, help, unlock-app, lock, reset", text: $monitorCmd)
+                        .autocorrectionDisabled().textInputAutocapitalization(.never)
+                    PrimaryActionButton(title: "Send monitor \(monitorCmd)", systemImage: "terminal", tint: Phreak.cyan, disabled: busy) {
+                        run { _ = try await session.monitor(monitorCmd) }
+                    }
+                }
+
+                Section("Read Memory") {
+                    HStack {
+                        TextField("address (hex)", text: $memAddr).autocorrectionDisabled()
+                        TextField("length", text: $memLen).keyboardType(.numberPad)
+                    }
+                    PrimaryActionButton(title: "Read", systemImage: "doc.text.magnifyingglass", tint: Phreak.cyan, disabled: busy) {
+                        run {
+                            guard let addr = UInt32(memAddr, radix: 16), let len = Int(memLen) else { return }
+                            let d = try await session.readMemory(addr: addr, length: len)
+                            memDump = d.hex
+                        }
+                    }
+                    if !memDump.isEmpty { Text(memDump).font(.caption.monospaced()).textSelection(.enabled) }
+                }
+
+                Section("Write Memory") {
+                    TextField("address (hex)", text: $writeAddr).autocorrectionDisabled()
+                    TextField("data (hex bytes)", text: $writeHex).autocorrectionDisabled()
+                    PrimaryActionButton(title: "Write", systemImage: "square.and.pencil", tint: Phreak.amber, disabled: busy) {
+                        run {
+                            guard let addr = UInt32(writeAddr, radix: 16), let d = Data(hex: writeHex) else { return }
+                            try await session.writeMemory(addr: addr, data: d)
+                        }
+                    }
+                }
+
+                Section("Registers / Execution") {
+                    PrimaryActionButton(title: "Read Registers", systemImage: "cpu", tint: Phreak.cyan, disabled: busy) {
+                        run { registers = try await session.readRegisters() }
+                    }
+                    if !registers.isEmpty {
+                        let names = (0..<13).map { "r\($0)" } + ["sp", "lr", "pc", "xpsr"]
+                        ForEach(registers.indices, id: \.self) { i in
+                            Text("\(names[i]) = 0x\(String(format: "%08X", registers[i]))").font(.caption.monospaced())
+                        }
+                        Text("All-zero means the core is running, not halted — hardware breakpoints aren't ported in this build.")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Button("Resume (c)") { run { try await session.resume() } }
+                        Spacer()
+                        Button("Detach (D)") { run { try await session.detach() } }
+                    }
+                    .disabled(busy)
+                }
+
+                Section("Console") {
+                    ForEach(Array(session.log.suffix(100).enumerated()), id: \.offset) { _, line in
+                        Text(line).font(.caption.monospaced()).foregroundStyle(line.hasPrefix("->") ? Phreak.cyan : .primary)
+                    }
+                }
+            }
+        }
+        .navigationTitle("GDB Gateway")
+        .phreakBackground()
+        .onAppear { session.attach(model.client) }
+        .onDisappear { if session.armed { session.leaveLocally() } }
+    }
+
+    private func run(_ op: @escaping () async throws -> Void) {
+        busy = true
+        Task {
+            defer { busy = false }
+            do { try await op() } catch { model.error = error.localizedDescription }
+        }
+    }
+}

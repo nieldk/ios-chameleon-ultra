@@ -117,6 +117,9 @@ struct DeviceView: View {
                     NavigationLink { LogicAnalyzerView() } label: {
                         GridTileLabel(title: "Logic Analyser", systemImage: "waveform.path", tint: Phreak.violet)
                     }
+                    NavigationLink { GdbGatewayView() } label: {
+                        GridTileLabel(title: "GDB Gateway", systemImage: "ladybug", tint: Phreak.violet)
+                    }
                     GridTile(title: "Disconnect", systemImage: "xmark.circle", tint: Phreak.red) {
                         model.disconnect()
                     }
