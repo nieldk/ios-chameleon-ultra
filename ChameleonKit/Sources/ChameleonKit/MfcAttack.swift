@@ -39,10 +39,26 @@ public func mf1SizeFromSAK(_ sak: UInt8) -> (name: String, sectorCount: Int) {
     }
 }
 
-/// mask covering (sector, key type) bits 0..<(sectorCount*2) for mf1CheckKeysOfSectors
+/// Mask for mf1CheckKeysOfSectors covering a card with `sectorCount` sectors.
+///
+/// BUG FIX (verified against firmware/application/src/rfid/reader/hf/
+/// mf1_toolbox.c's mf1_toolbox_check_keys_of_sectors): a set mask bit means
+/// SKIP that (sector, key type) slot, not "check" it -- `maskSector & 0b10`
+/// skips key A, `maskSector & 0b1` skips key B, and the all-zero mask
+/// chameleon_cmd.py defaults to means "check everything". The previous
+/// version of this function set bits for the sectors IN range and left the
+/// out-of-range tail clear, which is backwards: it told the firmware to
+/// SKIP every real sector and attempt the out-of-range ones instead. Worse,
+/// the firmware loop runs i=0..<40 unconditionally and `return`s the whole
+/// scan early the moment an auth attempt against a nonexistent sector comes
+/// back STATUS_HF_TAG_NO -- so on anything smaller than a 4K card (i.e. most
+/// MIFARE Classic tags) this could abort before a single real sector was
+/// checked. Correct direction: leave the real sectors clear (checked) and
+/// set the tail beyond sectorCount (skipped), so the scan never walks off
+/// the end of a smaller card.
 public func mf1SectorMask(_ sectorCount: Int) -> Data {
     var bits = [UInt8](repeating: 0, count: 10)
-    for bit in 0..<min(sectorCount * 2, 80) { bits[bit / 8] |= 1 << (7 - bit % 8) }
+    for bit in min(sectorCount * 2, 80)..<80 { bits[bit / 8] |= 1 << (7 - bit % 8) }
     return Data(bits)
 }
 

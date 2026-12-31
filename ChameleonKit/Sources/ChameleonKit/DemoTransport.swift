@@ -98,6 +98,20 @@ public final class DemoTransport: Transport {
         case .em4x05Scan: return ok(be32(0x00040000) + be32(0x12345678) + be32(0) + [0], Status.lfOK)
         case .ioProxCompose: return ok(d + [UInt8](repeating: 0, count: 12))
         case .ioProxDecodeRaw: return ok([0x26, 0x01, 0, 0] + [UInt8](d.prefix(8)))
+        case .mf1CheckKeysOfSectors where d.count >= 16:
+            // Synthesize a plausible "found everything not masked" response
+            // (490 bytes: 10-byte found bitmap + 80 x 6-byte key slots) using
+            // whichever key the caller sent first, so Demo Device's "Check
+            // All Sectors" has something to show instead of erroring out.
+            let mask = [UInt8](d.prefix(10))
+            let key = Array(d[10..<16])
+            var found = [UInt8](repeating: 0, count: 10)
+            var slots = [UInt8](repeating: 0, count: 480)
+            for bit in 0..<80 where (mask[bit / 8] >> (7 - bit % 8)) & 1 == 0 {
+                found[bit / 8] |= 1 << (7 - bit % 8)
+                slots.replaceSubrange((6 * bit)..<(6 * bit + 6), with: key)
+            }
+            return ok(found + slots, Status.hfOK)
         case .adcGenericRead: return ok([UInt8](repeating: 0x80, count: 64), Status.lfOK)
         case .t55Write: return ok([], Status.lfOK)
         case .t55Read: return ok(be16(32) + [0x00, 0x08, 0x80, 0xE0], Status.lfOK)
