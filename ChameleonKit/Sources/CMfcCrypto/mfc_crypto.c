@@ -138,3 +138,52 @@ bool mfc_key64_recover(uint32_t uid, uint32_t nt, uint32_t nrEnc, uint32_t arEnc
     crypto1_destroy(revstate);
     return true;
 }
+
+// mfkey32 -- see mfc_crypto.h. Same crapto1 calls, candidate-filter loop and
+// verification step as software/src/mfkey32.c's main() (uid/nt are the SAME
+// for both log entries; only nr/ar differ between the two auths).
+bool mfc_key32_recover(uint32_t uid, uint32_t nt, uint32_t nr0Enc, uint32_t ar0Enc,
+                        uint32_t nr1Enc, uint32_t ar1Enc, uint64_t *outKey) {
+    uint32_t p64 = prng_successor(nt, 64);
+    struct Crypto1State *s = lfsr_recovery32(ar0Enc ^ p64, 0);
+    if (s == NULL) return false;
+
+    bool found = false;
+    for (struct Crypto1State *t = s; t->odd | t->even; ++t) {
+        lfsr_rollback_word(t, 0, 0);
+        lfsr_rollback_word(t, nr0Enc, 1);
+        lfsr_rollback_word(t, uid ^ nt, 0);
+        crypto1_get_lfsr(t, outKey);
+
+        crypto1_word(t, uid ^ nt, 0);
+        crypto1_word(t, nr1Enc, 1);
+        if (ar1Enc == (crypto1_word(t, 0, 0) ^ p64)) { found = true; break; }
+    }
+    free(s);
+    return found;
+}
+
+// mfkey32v2 ("Moebius") -- see mfc_crypto.h. Same as mfkey32 but the two log
+// entries carry different tag nonces nt0/nt1, ported from
+// software/src/mfkey32v2.c's main().
+bool mfc_key32v2_recover(uint32_t uid, uint32_t nt0, uint32_t nr0Enc, uint32_t ar0Enc,
+                          uint32_t nt1, uint32_t nr1Enc, uint32_t ar1Enc, uint64_t *outKey) {
+    uint32_t p64 = prng_successor(nt0, 64);
+    uint32_t p64b = prng_successor(nt1, 64);
+    struct Crypto1State *s = lfsr_recovery32(ar0Enc ^ p64, 0);
+    if (s == NULL) return false;
+
+    bool found = false;
+    for (struct Crypto1State *t = s; t->odd | t->even; ++t) {
+        lfsr_rollback_word(t, 0, 0);
+        lfsr_rollback_word(t, nr0Enc, 1);
+        lfsr_rollback_word(t, uid ^ nt0, 0);
+        crypto1_get_lfsr(t, outKey);
+
+        crypto1_word(t, uid ^ nt1, 0);
+        crypto1_word(t, nr1Enc, 1);
+        if (ar1Enc == (crypto1_word(t, 0, 0) ^ p64b)) { found = true; break; }
+    }
+    free(s);
+    return found;
+}

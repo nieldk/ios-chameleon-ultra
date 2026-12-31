@@ -64,4 +64,27 @@ public enum MfcCrypto {
         let ok = mfc_key64_recover(be32(uid), be32(nt), be32(nr), be32(ar), be32(at), &key)
         return ok ? mfcKeyData(key) : nil
     }
+
+    /// mfkey32: recovers the key from TWO reader-authentication log entries
+    /// against the SAME tag nonce (`nt`) -- the usual case from
+    /// `mf1DetectionLog()` when our emulated card wasn't re-nonced between
+    /// the two auths. `uid` is the emulated card's UID.
+    public static func key32Recover(uid: Data, nt: Data, nr0: Data, ar0: Data, nr1: Data, ar1: Data) -> Data? {
+        guard [uid, nt, nr0, ar0, nr1, ar1].allSatisfy({ $0.count == 4 }) else { return nil }
+        func be32(_ d: Data) -> UInt32 { d.reduce(0) { ($0 << 8) | UInt32($1) } }
+        var key: UInt64 = 0
+        let ok = mfc_key32_recover(be32(uid), be32(nt), be32(nr0), be32(ar0), be32(nr1), be32(ar1), &key)
+        return ok ? mfcKeyData(key) : nil
+    }
+
+    /// mfkey32v2 ("Moebius"): same as key32Recover but for two log entries
+    /// with DIFFERENT tag nonces (nt0/nt1) -- use this when the two auths
+    /// were re-nonced in between.
+    public static func key32v2Recover(uid: Data, nt0: Data, nr0: Data, ar0: Data, nt1: Data, nr1: Data, ar1: Data) -> Data? {
+        guard [uid, nt0, nr0, ar0, nt1, nr1, ar1].allSatisfy({ $0.count == 4 }) else { return nil }
+        func be32(_ d: Data) -> UInt32 { d.reduce(0) { ($0 << 8) | UInt32($1) } }
+        var key: UInt64 = 0
+        let ok = mfc_key32v2_recover(be32(uid), be32(nt0), be32(nr0), be32(ar0), be32(nt1), be32(nr1), be32(ar1), &key)
+        return ok ? mfcKeyData(key) : nil
+    }
 }

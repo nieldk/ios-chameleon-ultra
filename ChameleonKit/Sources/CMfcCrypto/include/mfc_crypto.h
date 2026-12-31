@@ -53,6 +53,19 @@ uint64_t *mfc_darkside_recover(uint32_t uid, const MfcDarksideSample *samples,
 bool mfc_key64_recover(uint32_t uid, uint32_t nt, uint32_t nrEnc, uint32_t arEnc,
                         uint32_t atEnc, uint64_t *outKey);
 
+// mfkey32: recovers the key from a GENUINE reader authenticating against our
+// own emulated card (the opposite direction from mfkey64) -- these come from
+// mf1_detection_log entries, two of them against the SAME tag nonce nt,
+// ported from software/src/mfkey32.c's main().
+bool mfc_key32_recover(uint32_t uid, uint32_t nt, uint32_t nr0Enc, uint32_t ar0Enc,
+                        uint32_t nr1Enc, uint32_t ar1Enc, uint64_t *outKey);
+
+// mfkey32v2 ("Moebius"): same as mfkey32 but the two detection-log entries
+// have DIFFERENT tag nonces (nt0/nt1) rather than needing a repeat of the
+// same nt -- ported from software/src/mfkey32v2.c's main().
+bool mfc_key32v2_recover(uint32_t uid, uint32_t nt0, uint32_t nr0Enc, uint32_t ar0Enc,
+                          uint32_t nt1, uint32_t nr1Enc, uint32_t ar1Enc, uint64_t *outKey);
+
 #ifdef __cplusplus
 }
 #endif

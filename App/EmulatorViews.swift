@@ -128,6 +128,7 @@ struct MF1View: View {
     @State private var config: MF1Config?
     @State private var data: [Data] = []
     @State private var log: [MF1Auth] = []
+    @State private var recoveredKeys: [String] = []
 
     var body: some View {
         Form {
@@ -156,6 +157,12 @@ struct MF1View: View {
                     OutputLinesCard(title: "Detection Log", tint: Phreak.cyan, lines: log.map {
                         "block \($0.block) key \($0.keyB ? "B" : "A")\($0.nested ? " nested" : "")  uid \($0.uid.hex) nt \($0.nt.hex) nr \($0.nr.hex) ar \($0.ar.hex)"
                     })
+                    PrimaryActionButton(title: "Recover Keys (mfkey32)", systemImage: "key.viewfinder", tint: Phreak.violet) {
+                        recoveredKeys = recoverLogKeys()
+                    }
+                    if !recoveredKeys.isEmpty {
+                        OutputLinesCard(title: "Recovered Keys", tint: Phreak.violet, lines: recoveredKeys)
+                    }
                 }
             }
             Section("Memory") {
@@ -173,6 +180,34 @@ struct MF1View: View {
         .navigationTitle("MIFARE Classic")
         .phreakBackground()
         .task { model.run { config = try await model.client.mf1Config() } }
+    }
+
+    /// A genuine reader authenticating against our emulated card logs its
+    /// nr/ar for every auth; two auths against the SAME (uid, block, key
+    /// type) give enough keystream to recover the key with mfkey32 (same nt)
+    /// or mfkey32v2 (different nt) -- no sniffing of a real card needed,
+    /// unlike mfkey64's reader-mode attack.
+    private func recoverLogKeys() -> [String] {
+        var lines: [String] = []
+        var seen = Set<String>()
+        let groups = Dictionary(grouping: log) { "\($0.uid.hex)-\($0.block)-\($0.keyB)" }
+        for (groupKey, entries) in groups where entries.count >= 2 {
+            guard !seen.contains(groupKey) else { continue }
+            outer: for i in 0..<entries.count {
+                for j in (i + 1)..<entries.count {
+                    let a = entries[i], b = entries[j]
+                    let key = a.nt == b.nt
+                        ? MfcCrypto.key32Recover(uid: a.uid, nt: a.nt, nr0: a.nr, ar0: a.ar, nr1: b.nr, ar1: b.ar)
+                        : MfcCrypto.key32v2Recover(uid: a.uid, nt0: a.nt, nr0: a.nr, ar0: a.ar, nt1: b.nt, nr1: b.nr, ar1: b.ar)
+                    if let key {
+                        lines.append("block \(a.block) key \(a.keyB ? "B" : "A"): \(key.hex)")
+                        seen.insert(groupKey)
+                        break outer
+                    }
+                }
+            }
+        }
+        return lines.isEmpty ? ["No key recovered -- need 2 auths with the same uid/block/key type"] : lines
     }
 
     private func bind<V>(_ key: WritableKeyPath<MF1Config, V>, _ old: MF1Config) -> Binding<V> {
