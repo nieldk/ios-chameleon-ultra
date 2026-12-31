@@ -143,6 +143,32 @@ public final class DemoTransport: Transport {
         case .mfuGetCounter: return ok([0, 0, 0, 0xBD])
         case .mfuResetAuth: return ok([0])
         case .mfuDetectionCount: return ok(be32(0))
+
+        case .hf14aGetConfig: return ok([0, 0, 0, 0])
+        case .hf14aSetConfig: break
+        case .getDeviceCapabilities:
+            return ok(be16(2000) + be16(2017) + be16(2020) + be16(3000) + be16(7000))
+        case .wipeFds: break
+        case .bleBench where d.count == 2:
+            let n = Int(d[0]) << 8 | Int(d[1])
+            return ok([UInt8](repeating: 0, count: n))
+        case .hf14aAuthTrace where d.count >= 8:
+            // Synthesize a minimal-but-decodable auth exchange so Demo mode's
+            // HF Trace screen has something to show: ANTICOLL reply, SAK,
+            // AUTH nt, NR||AR -- bit-count headers in hf14aSniff's own format.
+            func frame(_ bytes: [UInt8], isTx: Bool) -> [UInt8] {
+                let bits = bytes.count * 8
+                let hdr = bits | (isTx ? 0x8000 : 0)
+                return [UInt8(hdr >> 8), UInt8(hdr & 0xFF)] + bytes
+            }
+            var buf: [UInt8] = []
+            buf += frame([0xDE, 0xAD, 0xBE, 0xEF, 0x04], isTx: true)
+            buf += frame([0x08], isTx: true)
+            buf += frame([d[0], d[1], d[2], d[3], d[4], d[5], d[6]], isTx: false)
+            buf += frame([0x11, 0x22, 0x33, 0x44], isTx: true)
+            buf += frame([0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC], isTx: false)
+            buf += frame([0xDD, 0xEE, 0xFF, 0x00], isTx: true)
+            return ok(buf, Status.hfOK)
         default: break
         }
         return ok()

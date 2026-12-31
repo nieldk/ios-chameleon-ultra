@@ -44,6 +44,15 @@ typedef struct {
 uint64_t *mfc_darkside_recover(uint32_t uid, const MfcDarksideSample *samples,
                                 uint32_t sampleCount, uint32_t *outCount);
 
+// mfkey64: recovers the key directly from ONE complete authentication exchange
+// (uid, tag nonce nt, encrypted reader challenge/response nr/ar, and the tag's
+// encrypted {at} response), no parity-bit leakage needed -- ported from
+// software/src/mfkey64.c's main(), same crapto1 calls, same rollback order,
+// just without its CLI argv/printf scaffolding.
+// Returns true and fills *outKey (6-byte key in the low 48 bits) on success.
+bool mfc_key64_recover(uint32_t uid, uint32_t nt, uint32_t nrEnc, uint32_t arEnc,
+                        uint32_t atEnc, uint64_t *outKey);
+
 #ifdef __cplusplus
 }
 #endif

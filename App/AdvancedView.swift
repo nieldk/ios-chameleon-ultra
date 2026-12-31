@@ -15,6 +15,10 @@ struct AdvancedView: View {
     @State private var resultData = Data()
     @State private var authSessions: [StandaloneAuthTraceSession] = []
     @State private var capabilities = ""
+    @State private var crackedKeys: [UUID: Data] = [:]
+    @State private var hfConfig = Client.Hf14aConfig()
+    @State private var confirmWipe = false
+    @State private var benchResult = ""
 
     var modes: [StandaloneMode] {
         guard !available.isEmpty else { return StandaloneMode.allCases }
@@ -91,6 +95,17 @@ struct AdvancedView: View {
                             ForEach(nonces) { n in
                                 Text(n.at.isEmpty ? "nt=\(n.nt) nr=\(n.nr) ar=\(n.ar)" : "mfkey64 \(n.uid) \(n.nt) \(n.nr) \(n.ar) \(n.at)")
                                     .font(.caption2.monospaced()).textSelection(.enabled)
+                                if let key = crackedKeys[n.id] {
+                                    Text("Key: \(key.hex)").font(.caption.weight(.bold)).foregroundStyle(Phreak.green)
+                                } else if !n.at.isEmpty {
+                                    Button("Crack on device") {
+                                        if let uid = Data(hex: n.uid), let nt = Data(hex: n.nt), let nr = Data(hex: n.nr),
+                                           let ar = Data(hex: n.ar), let at = Data(hex: n.at),
+                                           let key = MfcCrypto.key64Recover(uid: uid, nt: nt, nr: nr, ar: ar, at: at) {
+                                            crackedKeys[n.id] = key
+                                        }
+                                    }.font(.caption2).tint(Phreak.cyan)
+                                }
                             }
                         }
                     }
@@ -102,10 +117,48 @@ struct AdvancedView: View {
                 }
                 if !capabilities.isEmpty { OutputCard(tint: Phreak.red, text: capabilities) }
             } header: { SectionLabel("Capabilities", "cpu", Phreak.red) }
+
+            Section {
+                PrimaryActionButton(title: "Get HF14A Config", systemImage: "arrow.down.circle", tint: Phreak.cyan) {
+                    model.run { hfConfig = try await model.client.hf14aGetConfig() }
+                }
+                Stepper("BCC override: \(hfConfig.bcc)", value: $hfConfig.bcc, in: -1...1)
+                Stepper("CL2 override: \(hfConfig.cl2)", value: $hfConfig.cl2, in: -1...1)
+                Stepper("CL3 override: \(hfConfig.cl3)", value: $hfConfig.cl3, in: -1...1)
+                Stepper("RATS override: \(hfConfig.rats)", value: $hfConfig.rats, in: -1...1)
+                PrimaryActionButton(title: "Set HF14A Config", systemImage: "arrow.up.circle", tint: Phreak.cyan) {
+                    model.run { try await model.client.hf14aSetConfig(hfConfig) }
+                }
+            } header: { SectionLabel("HF14A Config (magic-card quirks)", "wand.and.rays", Phreak.cyan) }
+
+            Section {
+                Text("Measures bulk device-to-host throughput over the current link (BLE notifications or USB serial).")
+                    .font(.footnote).foregroundStyle(.secondary)
+                PrimaryActionButton(title: "Run Benchmark (32 KB)", systemImage: "speedometer", tint: Phreak.violet) {
+                    benchResult = "Running…"
+                    model.run {
+                        let r = try await model.client.bleBench(bytes: 32 * 1024)
+                        let kbps = r.elapsedMs > 0 ? (Double(r.totalBytes) / 1024.0) / (Double(r.elapsedMs) / 1000.0) : 0
+                        benchResult = String(format: "%.1f KB in %d ms — %.1f KB/s", Double(r.totalBytes) / 1024.0, r.elapsedMs, kbps)
+                    }
+                }
+                if !benchResult.isEmpty { Text(benchResult).font(.footnote).foregroundStyle(.secondary) }
+            } header: { SectionLabel("BLE Link Benchmark", "gauge.with.dots.needle.67percent", Phreak.violet) }
+
+            Section {
+                Text("These actions are irreversible or potentially destructive.")
+                    .font(.footnote).foregroundStyle(Phreak.red)
+                PrimaryActionButton(title: "Wipe Flash Data Storage", systemImage: "trash.fill", tint: Phreak.red) {
+                    confirmWipe = true
+                }
+            } header: { SectionLabel("Danger Zone", "exclamationmark.triangle.fill", Phreak.red) }
         }
         .navigationTitle("Advanced / Standalone")
         .phreakBackground()
         .task { try? await load() }
+        .confirmationDialog("Wipe flash data storage? This erases every slot and setting.", isPresented: $confirmWipe, titleVisibility: .visible) {
+            Button("Wipe", role: .destructive) { model.run { try await model.client.wipeFds() } }
+        }
     }
 
     func load() async throws {

@@ -14,6 +14,7 @@ struct Hf14aTraceView: View {
 
     @State private var frames: [Hf14aFrame] = []
     @State private var nonces: [Hf14aNonce] = []
+    @State private var crackedKeys: [UUID: Data] = [:]
     @State private var status = "No capture yet."
 
     @State private var blockText = "4"
@@ -74,7 +75,7 @@ struct Hf14aTraceView: View {
                     showImporter = true
                 }
                 PrimaryActionButton(title: "Clear", systemImage: "trash", tint: Phreak.red) {
-                    frames = []; nonces = []; status = "No capture yet."
+                    frames = []; nonces = []; crackedKeys = [:]; status = "No capture yet."
                 }
             } header: { SectionLabel("Trace File", "doc.badge.gearshape", Phreak.cyan) }
 
@@ -89,6 +90,12 @@ struct Hf14aTraceView: View {
                             } else {
                                 Text("mfkey64 \(n.uid) \(n.nt) \(n.nr) \(n.ar) \(n.at)")
                                     .font(.caption2.monospaced()).textSelection(.enabled)
+                                if let key = crackedKeys[n.id] {
+                                    Text("Key: \(key.hex)").font(.caption.weight(.bold)).foregroundStyle(Phreak.green)
+                                } else {
+                                    Button("Crack on device") { crack(n) }
+                                        .font(.caption2).tint(Phreak.cyan)
+                                }
                             }
                         }
                     }
@@ -124,6 +131,7 @@ struct Hf14aTraceView: View {
             guard let data = try? Data(contentsOf: url) else { return }
             frames = decodePm3Trace(data)
             nonces = extractHf14aNonces(frames)
+            crackedKeys = [:]
             status = "Loaded \(frames.count) frame(s) from \(url.lastPathComponent)"
         }
     }
@@ -131,7 +139,18 @@ struct Hf14aTraceView: View {
     private func apply(_ buf: Data, label: String) {
         frames = parseHf14aFrameBuffer(buf)
         nonces = extractHf14aNonces(frames)
+        crackedKeys = [:]
         status = "\(label): \(frames.count) frame(s), \(nonces.count) auth nonce set(s)"
+    }
+
+    private func crack(_ n: Hf14aNonce) {
+        guard let uid = Data(hex: n.uid), let nt = Data(hex: n.nt),
+              let nr = Data(hex: n.nr), let ar = Data(hex: n.ar), let at = Data(hex: n.at) else { return }
+        if let key = MfcCrypto.key64Recover(uid: uid, nt: nt, nr: nr, ar: ar, at: at) {
+            crackedKeys[n.id] = key
+        } else {
+            model.error = "mfkey64: no key recovered"
+        }
     }
 }
 

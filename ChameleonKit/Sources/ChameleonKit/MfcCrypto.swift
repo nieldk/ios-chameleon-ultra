@@ -52,4 +52,16 @@ public enum MfcCrypto {
         defer { free(keys) }
         return (0..<Int(count)).map { mfcKeyData(keys[$0]) }
     }
+
+    /// mfkey64: recovers the key directly from one complete auth exchange, no
+    /// second session needed (unlike mfkey32, which needs two). Takes the raw
+    /// encrypted nonces from an Hf14aNonce (Hf14aTrace.swift) -- uid/nt/nr/ar/at
+    /// as hex strings exactly as captured on the wire.
+    public static func key64Recover(uid: Data, nt: Data, nr: Data, ar: Data, at: Data) -> Data? {
+        guard uid.count == 4, nt.count == 4, nr.count == 4, ar.count == 4, at.count == 4 else { return nil }
+        func be32(_ d: Data) -> UInt32 { d.reduce(0) { ($0 << 8) | UInt32($1) } }
+        var key: UInt64 = 0
+        let ok = mfc_key64_recover(be32(uid), be32(nt), be32(nr), be32(ar), be32(at), &key)
+        return ok ? mfcKeyData(key) : nil
+    }
 }

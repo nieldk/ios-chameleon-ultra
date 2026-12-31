@@ -117,3 +117,24 @@ uint64_t *mfc_darkside_recover(uint32_t uid, const MfcDarksideSample *samples,
     *outCount = accCount;
     return acc;
 }
+
+// mfkey64 -- see mfc_crypto.h. Same crapto1 calls and rollback order as
+// software/src/mfkey64.c's main(), with no decrypt-trailing-traffic step
+// (we only ever have the 5 auth values here, no further {enc} blocks).
+bool mfc_key64_recover(uint32_t uid, uint32_t nt, uint32_t nrEnc, uint32_t arEnc,
+                        uint32_t atEnc, uint64_t *outKey) {
+    uint32_t p64 = prng_successor(nt, 64);
+    uint32_t ks2 = arEnc ^ p64;
+    uint32_t ks3 = atEnc ^ prng_successor(p64, 32);
+
+    struct Crypto1State *revstate = lfsr_recovery64(ks2, ks3);
+    if (revstate == NULL) return false;
+
+    lfsr_rollback_word(revstate, 0, 0);
+    lfsr_rollback_word(revstate, 0, 0);
+    lfsr_rollback_word(revstate, nrEnc, 1);
+    lfsr_rollback_word(revstate, uid ^ nt, 0);
+    crypto1_get_lfsr(revstate, outKey);
+    crypto1_destroy(revstate);
+    return true;
+}

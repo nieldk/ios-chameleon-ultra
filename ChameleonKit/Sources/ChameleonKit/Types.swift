@@ -62,7 +62,8 @@ public enum Cmd: UInt16 {
     case standaloneTrigger = 7006, standaloneGetSizes = 7007, standaloneRelayDiag = 7008
     case standaloneDisarm = 7009, standaloneGetAvailable = 7011, standaloneGetResultFor = 7012
     case standaloneClearResultFor = 7013, standaloneGetStatus = 7014, standaloneEsbInjectLoad = 7015
-    case enterBootloader = 1010, enterFlasher = 1067
+    case enterBootloader = 1010, enterFlasher = 1067, wipeFds = 1020, bleBench = 1066
+    case hf14aGetConfig = 2200, hf14aSetConfig = 2201
     case getBootloaderVersion = 1061, getDfuAppVersion = 1046
     case getDfuSettingsVersion = 1054, setDfuSettingsVersion = 1055
     case hf14a4ApduRecv = 6000, hf14a4ApduSend = 6001, hf14a4SetAntiColl = 6002
