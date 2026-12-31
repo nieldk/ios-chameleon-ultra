@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import ChameleonKit
+import UniformTypeIdentifiers
 
 // MARK: - MIFARE Classic key recovery: Nested, Darkside, Autopwn.
 //
@@ -382,6 +383,7 @@ struct DictionaryView: View {
     @State private var status = ""
     @State private var checkResults: [String] = []
     @State private var checking = false
+    @State private var showDictImporter = false
 
     private var dictionary: [Data] {
         var seen = Set(mf1DefaultKeys)
@@ -418,6 +420,13 @@ struct DictionaryView: View {
                 }
                 if !status.isEmpty { Text(status).font(.footnote).foregroundStyle(.secondary) }
             }
+            Section("Import Dictionary File") {
+                PrimaryActionButton(title: "Import .dic / .keys File", systemImage: "doc.badge.plus", tint: Phreak.cyan) {
+                    showDictImporter = true
+                }
+                Text("One 12-char hex key per line; # starts a comment. Same format as the PM3/CLI .dic files.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             Section("Check Tag Against Dictionary") {
                 PrimaryActionButton(title: checking ? "Checking…" : "Check All Sectors", systemImage: "key.viewfinder",
                                      tint: Phreak.cyan, disabled: checking) {
@@ -446,5 +455,33 @@ struct DictionaryView: View {
         }
         .navigationTitle("Dictionary")
         .phreakBackground()
+        .fileImporter(isPresented: $showDictImporter, allowedContentTypes: [.plainText, .data, .item], allowsMultipleSelection: false) { result in
+            guard case .success(let urls) = result, let url = urls.first,
+                  url.startAccessingSecurityScopedResource() else { return }
+            defer { url.stopAccessingSecurityScopedResource() }
+            guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+                status = "Couldn't read \(url.lastPathComponent)"
+                return
+            }
+            let keys = Self.parseDicFile(text)
+            model.addFoundKeys(keys)
+            status = keys.isEmpty ? "No valid 12-hex-char keys found in \(url.lastPathComponent)"
+                                   : "\(keys.count) key(s) imported from \(url.lastPathComponent) and merged into the dictionary"
+        }
+    }
+
+    /// Parses PM3/CLI-style .dic/.keys files (software/script/cli_core.py's
+    /// load_dic_file): one 12-char hex key per line, `#` starts a comment
+    /// (inline or whole-line), blank/invalid lines ignored.
+    static func parseDicFile(_ text: String) -> [Data] {
+        var seen = Set<Data>()
+        var out: [Data] = []
+        for rawLine in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            let line = rawLine.split(separator: "#", maxSplits: 1).first.map(String.init)?
+                .trimmingCharacters(in: .whitespaces) ?? ""
+            guard line.count == 12, line.allSatisfy({ $0.isHexDigit }), let d = Data(hex: line) else { continue }
+            if seen.insert(d).inserted { out.append(d) }
+        }
+        return out
     }
 }
