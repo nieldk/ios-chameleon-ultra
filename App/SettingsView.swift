@@ -31,23 +31,24 @@ struct SettingsView: View {
                     Stepper("Sleep after \(new.sleepTimeout) s", value: $new.sleepTimeout)
                     Toggle("BLE pairing", isOn: $new.pairing)
                     TextField("Pairing key (6 digits)", text: $new.pairingKey).keyboardType(.numberPad)
-                    Button("Save settings") {
+                    PrimaryActionButton(title: "Save Settings", systemImage: "checkmark.circle", tint: Phreak.green, disabled: new == old) {
                         guard let was = old else { return }
                         done {
                             try await model.client.apply(new, over: was)
                             try await load()
                         }
                     }
-                    .disabled(new == old)
                 }
             }
             Section("BLE name") {
                 TextField("Name", text: $name).autocorrectionDisabled()
-                Button("Save name") { done { try await model.client.setBleName(name) } }
+                PrimaryActionButton(title: "Save Name", systemImage: "checkmark.circle", tint: Phreak.green) {
+                    done { try await model.client.setBleName(name) }
+                }
             }
             Section("LF crystal trim (0.1 ppm)") {
                 TextField("Trim", text: $trim).keyboardType(.numbersAndPunctuation)
-                Button("Save trim") {
+                PrimaryActionButton(title: "Save Trim", systemImage: "checkmark.circle", tint: Phreak.green) {
                     guard let v = Int16(trim) else {
                         model.error = "Trim must be -32768 to 32767"
                         return
@@ -56,8 +57,8 @@ struct SettingsView: View {
                 }
             }
             Section {
-                Button("Delete BLE bonds", role: .destructive) { confirmBonds = true }
-                Button("Reset settings", role: .destructive) { confirmReset = true }
+                PrimaryActionButton(title: "Delete BLE Bonds", systemImage: "trash", tint: Phreak.red) { confirmBonds = true }
+                PrimaryActionButton(title: "Reset Settings", systemImage: "arrow.counterclockwise", tint: Phreak.red) { confirmReset = true }
                 if !status.isEmpty { Text(status) }
             }
         }

@@ -25,7 +25,7 @@ struct CloneMfcView: View {
             Section { } header: { SectionLabel("Clone to Slot", "doc.on.doc", Phreak.cyan) }
 
             Section("1. Scan the physical card") {
-                PrimaryActionButton(title: "Scan HF14A", systemImage: "antenna.radiowaves.left.and.right", disabled: busy) {
+                PrimaryActionButton(title: "Scan HF14A", systemImage: "antenna.radiowaves.left.and.right", tint: Phreak.cyan, disabled: busy) {
                     status = "Scanning…"; busy = true
                     model.run {
                         defer { busy = false }
@@ -50,7 +50,7 @@ struct CloneMfcView: View {
                     Text("One key per line, hex. The built-in list covers the common defaults.")
                         .font(.caption).foregroundStyle(.secondary)
                     TextEditor(text: $keysText).font(.footnote.monospaced()).frame(minHeight: 100)
-                    PrimaryActionButton(title: "Find Keys (\(mf1SectorCount(type)) sectors)", systemImage: "key.fill", disabled: busy) {
+                    PrimaryActionButton(title: "Find Keys (\(mf1SectorCount(type)) sectors)", systemImage: "key.fill", tint: Phreak.cyan, disabled: busy) {
                         let keys = keysText.split(separator: "\n").compactMap { Data(hex: String($0)) }
                         guard !keys.isEmpty else { model.error = "No valid hex keys"; return }
                         guard keys.count <= 83 else { model.error = "At most 83 keys per search"; return }
@@ -77,7 +77,7 @@ struct CloneMfcView: View {
 
             if let tag, !found.isEmpty {
                 Section("3. Dump the card") {
-                    PrimaryActionButton(title: "Read \(mf1Blocks(type)) Blocks", systemImage: "square.stack.3d.down.forward", disabled: busy) {
+                    PrimaryActionButton(title: "Read \(mf1Blocks(type)) Blocks", systemImage: "square.stack.3d.down.forward", tint: Phreak.cyan, disabled: busy) {
                         status = "Reading…"; busy = true
                         model.run {
                             defer { busy = false }
@@ -100,7 +100,7 @@ struct CloneMfcView: View {
                         Text("Sectors without a recovered key are written as zeros.")
                             .font(.caption).foregroundStyle(Phreak.amber)
                     }
-                    PrimaryActionButton(title: "Write to Slot \(targetSlot + 1) (resets slot)", systemImage: "square.and.arrow.down.on.square", disabled: busy) {
+                    PrimaryActionButton(title: "Write to Slot \(targetSlot + 1) (resets slot)", systemImage: "square.and.arrow.down.on.square", tint: Phreak.cyan, disabled: busy) {
                         status = "Writing…"; busy = true
                         model.run {
                             defer { busy = false }
@@ -119,7 +119,7 @@ struct CloneMfcView: View {
                 }
             }
 
-            if !status.isEmpty { Section { Text(status) } }
+            if !status.isEmpty { OutputCard(title: "Status", tint: Phreak.cyan, text: status) }
         }
         .navigationTitle("Clone Card")
         .phreakBackground()

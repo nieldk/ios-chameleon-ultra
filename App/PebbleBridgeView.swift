@@ -16,6 +16,7 @@ struct PebbleBridgeView: View {
                 PrimaryActionButton(
                     title: bridge.pairSecondsLeft > 0 ? "Waiting… \(bridge.pairSecondsLeft)s" : "Pair New Watch (60s window)",
                     systemImage: "applewatch.radiowaves.left.and.right",
+                    tint: Phreak.violet,
                     disabled: bridge.pairSecondsLeft > 0
                 ) { bridge.pair() }
                 Text("Open the watch app once this is tapped — the first token it sends within 60s is accepted.")

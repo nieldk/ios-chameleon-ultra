@@ -15,7 +15,7 @@ struct MfuNtagView: View {
         Form {
             Section("Ultralight-C 3DES key (16 bytes hex)") {
                 HexField(title: "Key", text: $keyHex)
-                Button("Authenticate") {
+                PrimaryActionButton(title: "Authenticate", systemImage: "key.fill", tint: Phreak.cyan) {
                     model.run {
                         guard let k = model.bytes(keyHex, 16) else { return }
                         authed = try await model.client.mf0UlcAuth(key16: k)
@@ -27,7 +27,7 @@ struct MfuNtagView: View {
             Section("Read pages") {
                 HexField(title: "Start page", text: $page)
                 HexField(title: "Count", text: $count)
-                Button("Read") {
+                PrimaryActionButton(title: "Read", systemImage: "doc.text.magnifyingglass", tint: Phreak.cyan) {
                     model.run {
                         guard let k = model.bytes(keyHex, 16), let p = model.bytes(page, 1), let c = model.bytes(count, 1) else { return }
                         output = try await model.client.mf0UlcRead(key16: k, page: p[0], count: c[0]).hex
@@ -36,7 +36,7 @@ struct MfuNtagView: View {
             }
             Section("Write one page (4 bytes hex)") {
                 HexField(title: "Data", text: $writeHex)
-                Button("Write") {
+                PrimaryActionButton(title: "Write", systemImage: "square.and.arrow.down", tint: Phreak.cyan) {
                     model.run {
                         guard let k = model.bytes(keyHex, 16), let p = model.bytes(page, 1), let d = model.bytes(writeHex, 4) else { return }
                         try await model.client.mf0UlcWrite(key16: k, page: p[0], page4: d)
@@ -44,7 +44,7 @@ struct MfuNtagView: View {
                     }
                 }
             }
-            if !output.isEmpty { Section("Output") { Mono(output) } }
+            if !output.isEmpty { OutputCard(tint: Phreak.cyan, text: output) }
         }
         .navigationTitle("MFU/NTAG (password)")
         .phreakBackground()

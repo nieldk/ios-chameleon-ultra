@@ -29,14 +29,14 @@ struct FirmwareUpdateView: View {
             Section {
                 Text("The device reboots into its Nordic Secure DFU bootloader and disconnects from this app — that's expected.")
                     .font(.footnote).foregroundStyle(.secondary)
-                PrimaryActionButton(title: "Enter Bootloader", systemImage: "arrow.triangle.2.circlepath") {
+                PrimaryActionButton(title: "Enter Bootloader", systemImage: "arrow.triangle.2.circlepath", tint: Phreak.amber) {
                     model.client.enterBootloader()
                 }
             } header: { SectionLabel("1. Enter DFU Mode", "arrow.triangle.2.circlepath", Phreak.amber) }
             Section {
                 Text("Pick the .zip DFU package produced by the firmware's build.sh (manifest.json + .dat + .bin).")
                     .font(.footnote).foregroundStyle(.secondary)
-                PrimaryActionButton(title: "Choose Package and Flash…", systemImage: "square.and.arrow.down") {
+                PrimaryActionButton(title: "Choose Package and Flash…", systemImage: "square.and.arrow.down", tint: Phreak.amber) {
                     picking = true
                 }
             } header: { SectionLabel("2. Flash a Firmware Package", "square.and.arrow.down", Phreak.amber) }

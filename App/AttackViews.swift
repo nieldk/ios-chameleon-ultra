@@ -22,7 +22,7 @@ struct HfAttacksView: View {
                 HexField(title: "Key (6 bytes hex)", text: $keyHex)
             }
             Section("PRNG / support") {
-                Button("Detect PRNG") {
+                PrimaryActionButton(title: "Detect PRNG", systemImage: "waveform.badge.magnifyingglass", tint: Phreak.cyan) {
                     model.run {
                         let p = try await self.model.client.mf1DetectPrng()
                         self.prng = Self.prngText(p)
@@ -31,24 +31,23 @@ struct HfAttacksView: View {
                 if let prng { Text(prng).font(.footnote).foregroundStyle(.secondary) }
             }
             Section("Single block") {
-                Button("Read block") {
+                PrimaryActionButton(title: "Read Block", systemImage: "doc.text.magnifyingglass", tint: Phreak.cyan) {
                     model.run {
                         guard let b = model.bytes(blockHex, 1), let k = model.bytes(keyHex, 6) else { return }
                         let d = try await model.client.mf1ReadOneBlock(block: b[0], type: keyType, key: k)
                         output = d.hex
                     }
                 }
-                Button("Check key on block") {
+                PrimaryActionButton(title: "Check Key on Block", systemImage: "key.fill", tint: Phreak.cyan) {
                     model.run {
                         guard let b = model.bytes(blockHex, 1), let k = model.bytes(keyHex, 6) else { return }
                         let found = try await model.client.mf1CheckKeysOnBlock(block: b[0], type: keyType, keys: [k])
                         output = found.map { "found: \($0.hex)" } ?? "not found"
                     }
                 }
-                if !output.isEmpty { Mono(output) }
             }
             Section("Darkside (static/weak PRNG only)") {
-                Button("Run darkside acquire") {
+                PrimaryActionButton(title: "Run Darkside Acquire", systemImage: "bolt.shield", tint: Phreak.red) {
                     model.run {
                         guard let b = model.bytes(blockHex, 1) else { return }
                         let (status, r) = try await model.client.mf1DarksideAcquire(block: b[0], type: keyType, firstRecover: true, syncMax: 30)
@@ -56,8 +55,9 @@ struct HfAttacksView: View {
                     }
                 }
             }
+            if !output.isEmpty { OutputCard(tint: Phreak.cyan, text: output) }
             Section("Quick dump (blocks 0–3 with current key)") {
-                Button("Dump sector 0") {
+                PrimaryActionButton(title: "Dump Sector 0", systemImage: "square.stack.3d.down.forward", tint: Phreak.cyan) {
                     model.run {
                         guard let k = model.bytes(keyHex, 6) else { return }
                         var rows: [String] = []
@@ -71,8 +71,8 @@ struct HfAttacksView: View {
                         dump = rows
                     }
                 }
-                ForEach(dump, id: \.self) { Text($0).font(.system(.caption, design: .monospaced)) }
             }
+            if !dump.isEmpty { OutputLinesCard(title: "Sector 0 Dump", tint: Phreak.cyan, lines: dump) }
         }
         .navigationTitle("MFC Attacks")
         .phreakBackground()
@@ -115,23 +115,23 @@ struct Hf14ARawView: View {
                 Toggle("Check response CRC", isOn: $opts.checkResponseCrc)
             }
             Section {
-                Button("Send raw frame") {
+                PrimaryActionButton(title: "Send Raw Frame", systemImage: "paperplane.fill", tint: Phreak.cyan) {
                     model.run {
                         guard let d = Data(hex: dataHex) else { model.error = "Bad hex"; return }
                         let bits = Int(bitlenText)
                         output = try await model.client.hf14aRaw(opts, data: d, bitlen: bits).hex
                     }
                 }
-                if !output.isEmpty { Mono(output) }
             }
             Section("Sniffing") {
-                Button("Sniff HF14A for 5s") {
+                PrimaryActionButton(title: "Sniff HF14A for 5s", systemImage: "waveform", tint: Phreak.cyan) {
                     model.run { output = try await model.client.hf14aSniff(timeoutMs: 5000).hex }
                 }
-                Button("Sniff LF for 2s") {
+                PrimaryActionButton(title: "Sniff LF for 2s", systemImage: "waveform", tint: Phreak.amber) {
                     model.run { output = try await model.client.lfSniff(timeoutMs: 2000).hex }
                 }
             }
+            if !output.isEmpty { OutputCard(tint: Phreak.cyan, text: output) }
         }
         .navigationTitle("Raw 14A / Sniff")
         .phreakBackground()
@@ -153,14 +153,14 @@ struct Hf14a4View: View {
             Section("Static command/response pairs") {
                 HexField(title: "APDU/command (hex)", text: $cmdHex)
                 HexField(title: "Response (hex)", text: $respHex)
-                Button("Add pair") {
+                PrimaryActionButton(title: "Add Pair", systemImage: "plus.circle", tint: Phreak.cyan) {
                     model.run {
                         guard let c = Data(hex: cmdHex), let r = Data(hex: respHex) else { model.error = "Bad hex"; return }
                         try await model.client.hf14a4AddStaticResponse(cmd: c, resp: r)
                         try await refresh()
                     }
                 }
-                Button("Clear all", role: .destructive) {
+                PrimaryActionButton(title: "Clear All", systemImage: "trash", tint: Phreak.red) {
                     model.run { try await model.client.hf14a4ClearStaticResponses(); try await refresh() }
                 }
             }
@@ -171,17 +171,18 @@ struct Hf14a4View: View {
                 }
             }
             Section("Table") {
-                ForEach(Array(table.enumerated()), id: \.offset) { _, p in
-                    Text("\(p.cmd.hex) → \(p.resp.hex)").font(.system(.caption, design: .monospaced))
-                }
-                Button("Refresh") { model.run { try await refresh() } }
+                PrimaryActionButton(title: "Refresh", systemImage: "arrow.clockwise", tint: Phreak.cyan) { model.run { try await refresh() } }
+            }
+            if !table.isEmpty {
+                OutputLinesCard(title: "Static Response Table", tint: Phreak.cyan,
+                                lines: table.map { "\($0.cmd.hex) → \($0.resp.hex)" })
             }
             Section("EMV static capture (read a real card once)") {
-                Button("Scan EMV card") {
+                PrimaryActionButton(title: "Scan EMV Card", systemImage: "creditcard", tint: Phreak.cyan) {
                     model.run { emvOutput = try await model.client.hf14a4EmvScan().hex }
                 }
-                if !emvOutput.isEmpty { Mono(emvOutput) }
             }
+            if !emvOutput.isEmpty { OutputCard(title: "EMV Output", tint: Phreak.cyan, text: emvOutput) }
         }
         .navigationTitle("Static Response (HF14A-4)")
         .phreakBackground()

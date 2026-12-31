@@ -11,6 +11,7 @@ struct AdvancedView: View {
     @State private var status: [(String, String)] = []
     @State private var resultHex = ""
     @State private var optedIn = false
+    @State private var selected: StandaloneMode = .disabled
 
     var modes: [StandaloneMode] {
         guard !available.isEmpty else { return StandaloneMode.allCases }
@@ -31,29 +32,44 @@ struct AdvancedView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
-                Button("Refresh") { model.run { current = try await model.client.standaloneGetMode() } }
+                PrimaryActionButton(title: "Refresh", systemImage: "arrow.clockwise", tint: Phreak.red) {
+                    model.run { current = try await model.client.standaloneGetMode() }
+                }
             } header: { SectionLabel("Current Mode", "cpu", Phreak.red) }
             Section {
                 Toggle("I understand destructive modes (auto-clone / read-replay)", isOn: $optedIn)
-                ForEach(modes, id: \.self) { m in
-                    Button(m.displayName) {
-                        model.run { current = try await model.client.standaloneSetMode(m, hostOptedIn: optedIn) }
-                    }
+                // 23 modes don't fit as individual buttons without turning the screen into a
+                // wall of pills, so this is a picker (scan the names) + one primary action.
+                Picker("Mode", selection: $selected) {
+                    ForEach(modes, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                PrimaryActionButton(title: "Set Mode", systemImage: "checkmark.circle", tint: Phreak.red) {
+                    model.run { current = try await model.client.standaloneSetMode(selected, hostOptedIn: optedIn) }
                 }
             } header: { SectionLabel("Select Mode", "list.bullet", Phreak.red) }
             Section {
-                Button("Trigger (arm + fire)") { model.run { try await model.client.standaloneTrigger() } }
-                Button("Disarm") { model.run { try await model.client.standaloneDisarm() } }
-                Button("Status") { model.run { status = try await model.client.standaloneGetStatus() } }
+                PrimaryActionButton(title: "Trigger (arm + fire)", systemImage: "bolt.fill", tint: Phreak.red) {
+                    model.run { try await model.client.standaloneTrigger() }
+                }
+                PrimaryActionButton(title: "Disarm", systemImage: "xmark.shield", tint: Phreak.red) {
+                    model.run { try await model.client.standaloneDisarm() }
+                }
+                PrimaryActionButton(title: "Status", systemImage: "info.circle", tint: Phreak.red) {
+                    model.run { status = try await model.client.standaloneGetStatus() }
+                }
                 ForEach(status, id: \.0) { k, v in
                     HStack { Text(k).foregroundStyle(.secondary); Spacer(); Text(v) }.font(.footnote)
                 }
             } header: { SectionLabel("Control", "playpause.fill", Phreak.red) }
             Section {
-                Button("Drain result") { model.run { resultHex = try await model.client.standaloneDrainResult().hex } }
-                Button("Clear result", role: .destructive) { model.run { try await model.client.standaloneClearResult() } }
-                if !resultHex.isEmpty { Mono(resultHex) }
+                PrimaryActionButton(title: "Drain Result", systemImage: "tray.and.arrow.down", tint: Phreak.red) {
+                    model.run { resultHex = try await model.client.standaloneDrainResult().hex }
+                }
+                PrimaryActionButton(title: "Clear Result", systemImage: "trash", tint: Phreak.red) {
+                    model.run { try await model.client.standaloneClearResult() }
+                }
             } header: { SectionLabel("Result Buffer", "tray.full", Phreak.red) }
+            if !resultHex.isEmpty { OutputCard(tint: Phreak.red, text: resultHex) }
         }
         .navigationTitle("Advanced / Standalone")
         .phreakBackground()

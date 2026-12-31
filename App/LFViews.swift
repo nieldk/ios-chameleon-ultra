@@ -37,7 +37,7 @@ struct LFView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                PrimaryActionButton(title: "Search All Protocols", systemImage: "magnifyingglass", disabled: searching) {
+                PrimaryActionButton(title: "Search All Protocols", systemImage: "magnifyingglass", tint: Phreak.amber, disabled: searching) {
                     searching = true
                     result = ""
                     model.run {
@@ -71,8 +71,10 @@ struct LFProtocolView: View {
     var body: some View {
         Form {
             if proto.scan != nil {
-                Button("Read card") {
-                    act("Read") { id = proto.format(try await model.client.scanLF(proto)) }
+                Section {
+                    PrimaryActionButton(title: "Read Card", systemImage: "antenna.radiowaves.left.and.right", tint: Phreak.amber) {
+                        act("Read") { id = proto.format(try await model.client.scanLF(proto)) }
+                    }
                 }
             }
             Section(proto.isText ? "ID (\(proto.length) characters)" : "ID (\(proto.length) bytes hex)") {
@@ -84,7 +86,9 @@ struct LFProtocolView: View {
             if proto.id == 200 || proto.id == 201 { builder }
             Section {
                 if proto.write != nil {
-                    Button("Clone to T55xx") { confirm = true }.disabled(proto.parse(id) == nil)
+                    PrimaryActionButton(title: "Clone to T55xx", systemImage: "doc.on.doc", tint: Phreak.amber, disabled: proto.parse(id) == nil) {
+                        confirm = true
+                    }
                 }
                 if !status.isEmpty { Text(status) }
             }
@@ -108,7 +112,7 @@ struct LFProtocolView: View {
             }
             TextField("Facility code", text: $fc).keyboardType(.numberPad)
             TextField("Card number", text: $cn).keyboardType(.numberPad)
-            Button("Build ID") {
+            PrimaryActionButton(title: "Build ID", systemImage: "hammer", tint: Phreak.amber) {
                 if proto.id == 200, let f = UInt8(format), let a = UInt32(fc), let b = UInt64(cn) {
                     id = HIDProx(format: f, fc: a, cn: b).payload.hex
                 } else if proto.id == 201, let v = UInt8(version), let a = UInt8(fc), let b = UInt16(cn) {
@@ -159,7 +163,7 @@ struct T55View: View {
                     ForEach([8, 16, 32, 40, 50, 64, 100, 128] as [UInt8], id: \.self) { Text("RF/\($0)").tag($0) }
                 }
                 Toggle("Biphase", isOn: $biphase)
-                Button("Read block") {
+                PrimaryActionButton(title: "Read Block", systemImage: "doc.text.magnifyingglass", tint: Phreak.amber) {
                     guard let p = pwd() else { return }
                     out = ""
                     model.run {
@@ -167,11 +171,11 @@ struct T55View: View {
                                                              page1: page1, biphase: biphase)
                     }
                 }
-                if !out.isEmpty { Mono(out) }
             }
+            if !out.isEmpty { OutputCard(tint: Phreak.amber, text: out) }
             Section("Write") {
                 HexField(title: "Data (4 bytes)", text: $word)
-                Button("Write block") {
+                PrimaryActionButton(title: "Write Block", systemImage: "square.and.arrow.down", tint: Phreak.amber) {
                     guard let p = pwd(), let w = model.bytes(word, 4) else { return }
                     let value = w.reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
                     pending = { run { try await model.client.t55Write(block: UInt8(block), word: value,
@@ -180,7 +184,7 @@ struct T55View: View {
             }
             Section("Wipe") {
                 Toggle("Q5/T5555", isOn: $q5)
-                Button("Wipe tag", role: .destructive) {
+                PrimaryActionButton(title: "Wipe Tag", systemImage: "trash", tint: Phreak.red) {
                     guard let p = pwd() else { return }
                     pending = { run { try await model.client.t55Wipe(password: p.value, q5: q5) } }
                 }
@@ -230,20 +234,22 @@ struct Hitag2View: View {
         Form {
             Section("Read tag") {
                 HexField(title: "Password (4 bytes)", text: $password)
-                Button("Read with password") { read(.hitag2Read, password, 4) }
+                PrimaryActionButton(title: "Read with Password", systemImage: "key", tint: Phreak.amber) { read(.hitag2Read, password, 4) }
                 HexField(title: "Crypto key (6 bytes)", text: $key)
-                Button("Read with key") { read(.hitag2CryptoRead, key, 6) }
+                PrimaryActionButton(title: "Read with Key", systemImage: "key.fill", tint: Phreak.amber) { read(.hitag2CryptoRead, key, 6) }
                 HexField(title: "nR aR (8 bytes)", text: $nrar)
-                Button("Replay nR aR") { read(.hitag2Crack, nrar, 8) }
+                PrimaryActionButton(title: "Replay nR aR", systemImage: "arrow.counterclockwise", tint: Phreak.amber) { read(.hitag2Crack, nrar, 8) }
             }
             Section("Nonces") {
                 Stepper("Count \(count)", value: $count, in: 1...255)
-                Button("Generate") {
+                PrimaryActionButton(title: "Generate", systemImage: "number", tint: Phreak.amber) {
                     guard let k = model.bytes(key, 6) else { return }
                     show { ["Generated \(try await model.client.hitag2GenNonces(key: k, count: UInt8(count)))"] }
                 }
-                Button("Show collected") { show { try await model.client.hitag2Nonces().map(\.hex) } }
-                Button("Clear", role: .destructive) {
+                PrimaryActionButton(title: "Show Collected", systemImage: "list.bullet", tint: Phreak.amber) {
+                    show { try await model.client.hitag2Nonces().map(\.hex) }
+                }
+                PrimaryActionButton(title: "Clear", systemImage: "trash", tint: Phreak.red) {
                     show {
                         try await model.client.clearHitag2Nonces()
                         return ["Cleared"]
@@ -252,8 +258,10 @@ struct Hitag2View: View {
             }
             Section("Emulation (active slot, 32 bytes)") {
                 HexField(title: "Pages 0-7", text: $emu)
-                Button("Get") { model.run { emu = try await model.client.hitag2Emu().map(\.hex).joined() } }
-                Button("Set") {
+                PrimaryActionButton(title: "Get", systemImage: "arrow.down.doc", tint: Phreak.amber) {
+                    model.run { emu = try await model.client.hitag2Emu().map(\.hex).joined() }
+                }
+                PrimaryActionButton(title: "Set", systemImage: "arrow.up.doc", tint: Phreak.amber) {
                     guard let d = model.bytes(emu, 32) else { return }
                     show {
                         try await model.client.setHitag2Emu(d)
@@ -263,13 +271,11 @@ struct Hitag2View: View {
             }
             Section("Diagnostic") {
                 Toggle("Both edges", isOn: $both)
-                Button("Raw capture") {
+                PrimaryActionButton(title: "Raw Capture", systemImage: "waveform", tint: Phreak.amber) {
                     show { [try await model.client.hitag2RawCapture(bothEdges: both).map(String.init).joined(separator: " ")] }
                 }
             }
-            Section("Result") {
-                ForEach(Array(lines.enumerated()), id: \.offset) { Mono($0.element) }
-            }
+            if !lines.isEmpty { OutputLinesCard(tint: Phreak.amber, lines: lines) }
         }
         .navigationTitle("Hitag2")
         .phreakBackground()
@@ -296,7 +302,7 @@ struct EM4x05View: View {
     var body: some View {
         Form {
             HexField(title: "Password (4 bytes)", text: $password)
-            Button("Read") {
+            PrimaryActionButton(title: "Read", systemImage: "doc.text.magnifyingglass", tint: Phreak.amber) {
                 guard let d = model.bytes(password, 4) else { return }
                 tag = nil
                 model.run {

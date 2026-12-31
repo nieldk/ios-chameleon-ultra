@@ -15,8 +15,10 @@ enum Phreak {
     // per-area tint colors above, which keep marking HF/LF/slots/etc.
     static let accent     = Color(red: 0x6C/255, green: 0x5C/255, blue: 0xF2/255)
     static let accentDeep = Color(red: 0x4E/255, green: 0x42/255, blue: 0xD8/255)
-    static let card       = Color(red: 0x12/255, green: 0x14/255, blue: 0x1C/255)
-    static let cardStroke = Color.white.opacity(0.06)
+    // Lighter than `bg` by enough to read as a distinct surface at a glance,
+    // not just a slightly-different shade of near-black.
+    static let card       = Color(red: 0x1C/255, green: 0x20/255, blue: 0x2C/255)
+    static let cardStroke = Color.white.opacity(0.09)
 }
 
 /// Rounded dark card container, the base surface for every dashboard tile below.
@@ -102,9 +104,12 @@ struct SlotTile: View {
 }
 
 /// Full-width filled action button, e.g. "Read card" / "Scan & Attack".
+/// `tint` defaults to the dashboard accent but takes the area color (or
+/// Phreak.red for a destructive action) so per-area meaning isn't lost.
 struct PrimaryActionButton: View {
     let title: String
     var systemImage: String?
+    var tint: Color = Phreak.accent
     var disabled = false
     var action: () -> Void
 
@@ -117,11 +122,67 @@ struct PrimaryActionButton: View {
                 Spacer()
             }
             .padding(.vertical, 13)
-            .background(disabled ? Phreak.accent.opacity(0.35) : Phreak.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(disabled ? tint.opacity(0.35) : tint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .foregroundStyle(.white)
         }
         .buttonStyle(.plain)
         .disabled(disabled)
+    }
+}
+
+/// Readable output block for hex dumps / status text: a card with a titled
+/// header, generous monospaced type, selectable text, and horizontal scroll
+/// so long hex strings don't get clipped or force-wrapped into unreadable
+/// fragments. Used in place of a bare Text/Mono row inside a Form section.
+struct OutputCard: View {
+    var title: String = "Output"
+    var tint: Color = Phreak.accent
+    let text: String
+
+    var body: some View {
+        CardSurface {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(title, systemImage: "terminal")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(tint)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    Text(text)
+                        .font(.system(.footnote, design: .monospaced))
+                        .lineSpacing(4)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+        .listRowBackground(Color.clear)
+    }
+}
+
+/// Same idea as OutputCard but for a list of pre-split lines (dumps, logs),
+/// one per row, so long outputs don't collapse into one dense unreadable blob.
+struct OutputLinesCard: View {
+    var title: String = "Output"
+    var tint: Color = Phreak.accent
+    let lines: [String]
+
+    var body: some View {
+        CardSurface {
+            VStack(alignment: .leading, spacing: 8) {
+                Label(title, systemImage: "terminal")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(tint)
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                            .font(.system(.footnote, design: .monospaced))
+                            .textSelection(.enabled)
+                    }
+                }
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+        .listRowBackground(Color.clear)
     }
 }
 

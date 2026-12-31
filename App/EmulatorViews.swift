@@ -67,7 +67,7 @@ struct LFEmuView: View {
     var body: some View {
         Form {
             HexField(title: "ID", text: $id)
-            Button("Write to slot") {
+            PrimaryActionButton(title: "Write to Slot", systemImage: "square.and.arrow.down", tint: Phreak.violet) {
                 guard let d = proto.parse(id) else {
                     model.error = "Need \(proto.length) \(proto.isText ? "characters" : "bytes of hex")"
                     return
@@ -99,7 +99,7 @@ struct AntiCollView: View {
             Section("ATQA (as sent)") { HexField(title: "ATQA", text: $atqa) }
             Section("SAK") { HexField(title: "SAK", text: $sak) }
             Section("ATS") { HexField(title: "ATS", text: $ats) }
-            Button("Save") {
+            PrimaryActionButton(title: "Save", systemImage: "checkmark.circle", tint: Phreak.cyan) {
                 var a = AntiColl()
                 guard let u = Data(hex: uid), let q = Data(hex: atqa), let t = Data(hex: ats),
                       let s = model.bytes(sak, 1) else { return }
@@ -148,14 +148,20 @@ struct MF1View: View {
                 }
                 Section("Detection") {
                     Toggle("Log authentications", isOn: bind(\.detection, c))
-                    Button("Read log") { model.run { log = try await model.client.mf1DetectionLog() } }
-                    ForEach(Array(log.enumerated()), id: \.offset) { _, a in
-                        Mono("block \(a.block) key \(a.keyB ? "B" : "A")\(a.nested ? " nested" : "")\nuid \(a.uid.hex) nt \(a.nt.hex)\nnr \(a.nr.hex) ar \(a.ar.hex)")
+                    PrimaryActionButton(title: "Read Log", systemImage: "list.bullet.rectangle", tint: Phreak.cyan) {
+                        model.run { log = try await model.client.mf1DetectionLog() }
                     }
+                }
+                if !log.isEmpty {
+                    OutputLinesCard(title: "Detection Log", tint: Phreak.cyan, lines: log.map {
+                        "block \($0.block) key \($0.keyB ? "B" : "A")\($0.nested ? " nested" : "")  uid \($0.uid.hex) nt \($0.nt.hex) nr \($0.nr.hex) ar \($0.ar.hex)"
+                    })
                 }
             }
             Section("Memory") {
-                Button("Read \(blocks) blocks") { model.run { data = try await model.client.mf1Read(count: blocks) } }
+                PrimaryActionButton(title: "Read \(blocks) Blocks", systemImage: "square.stack.3d.down.forward", tint: Phreak.cyan) {
+                    model.run { data = try await model.client.mf1Read(count: blocks) }
+                }
                 ForEach(Array(data.enumerated()), id: \.offset) { i, d in
                     BlockRow(label: "Block \(i)", value: d, length: 16) { new in
                         try await model.client.mf1Write(block: i, new)
@@ -234,18 +240,20 @@ struct MFUView: View {
                 }
                 Section("Detection") {
                     Toggle("Log passwords", isOn: bind(\.detection, c))
-                    Button("Read log") { model.run { log = try await model.client.mfuPasswordLog() } }
-                    ForEach(Array(log.enumerated()), id: \.offset) { Mono($0.element.hex) }
+                    PrimaryActionButton(title: "Read Log", systemImage: "list.bullet.rectangle", tint: Phreak.cyan) {
+                        model.run { log = try await model.client.mfuPasswordLog() }
+                    }
                 }
+                if !log.isEmpty { OutputLinesCard(title: "Password Log", tint: Phreak.cyan, lines: log.map(\.hex)) }
             }
             Section("Version and signature") {
                 HexField(title: "Version (8 bytes)", text: $version)
-                Button("Save version") {
+                PrimaryActionButton(title: "Save Version", systemImage: "checkmark.circle", tint: Phreak.cyan) {
                     guard let d = model.bytes(version, 8) else { return }
                     done { try await model.client.setMfuVersion(d) }
                 }
                 HexField(title: "Signature (32 bytes)", text: $signature)
-                Button("Save signature") {
+                PrimaryActionButton(title: "Save Signature", systemImage: "checkmark.circle", tint: Phreak.cyan) {
                     guard let d = model.bytes(signature, 32) else { return }
                     done { try await model.client.setMfuSignature(d) }
                 }
@@ -254,27 +262,29 @@ struct MFUView: View {
                 Stepper("Counter \(counter)", value: $counter, in: 0...2)
                 TextField("Value", text: $value).keyboardType(.numberPad)
                 Toggle("Reset tearing flag", isOn: $resetTearing)
-                Button("Read") {
+                PrimaryActionButton(title: "Read", systemImage: "doc.text.magnifyingglass", tint: Phreak.cyan) {
                     model.run {
                         let r = try await model.client.mfuCounter(UInt8(counter))
                         value = String(r.value)
                         status = r.tearing ? "Tearing flag set" : "No tearing"
                     }
                 }
-                Button("Write") {
+                PrimaryActionButton(title: "Write", systemImage: "square.and.arrow.down", tint: Phreak.cyan) {
                     guard let v = Int(value), (0...0xFFFFFF).contains(v) else {
                         model.error = "Value must be 0 to 16777215"
                         return
                     }
                     done { try await model.client.setMfuCounter(UInt8(counter), value: v, resetTearing: resetTearing) }
                 }
-                Button("Reset auth counter") {
+                PrimaryActionButton(title: "Reset Auth Counter", systemImage: "arrow.counterclockwise", tint: Phreak.cyan) {
                     model.run { status = "Old count \(try await model.client.mfuResetAuthCount())" }
                 }
                 if !status.isEmpty { Text(status) }
             }
             Section("Memory") {
-                Button("Read pages") { model.run { pages = try await model.client.mfuPages() } }
+                PrimaryActionButton(title: "Read Pages", systemImage: "square.stack.3d.down.forward", tint: Phreak.cyan) {
+                    model.run { pages = try await model.client.mfuPages() }
+                }
                 ForEach(Array(pages.enumerated()), id: \.offset) { i, d in
                     BlockRow(label: "Page \(i)", value: d, length: 4) { new in
                         try await model.client.mfuWrite(page: i, new)

@@ -16,7 +16,7 @@ struct PassportView: View {
                     .font(.footnote).foregroundStyle(.secondary)
                 HexField(title: "K_enc", text: $kencHex)
                 HexField(title: "K_mac", text: $kmacHex)
-                Button("Run BAC against a nearby passport") {
+                PrimaryActionButton(title: "Run BAC Against Nearby Passport", systemImage: "person.text.rectangle", tint: Phreak.cyan) {
                     model.run {
                         guard let kenc = model.bytes(kencHex, 16), let kmac = model.bytes(kmacHex, 16) else { return }
                         var rndIfd = Data(count: 8); for i in 0..<8 { rndIfd[i] = UInt8.random(in: 0...255) }
@@ -29,14 +29,14 @@ struct PassportView: View {
                 }
             }
             Section("Read DG1 (after a successful BAC)") {
-                Button("Select + read DG1") {
+                PrimaryActionButton(title: "Select + Read DG1", systemImage: "doc.text", tint: Phreak.cyan) {
                     model.run {
                         let r = try await model.client.hf14b4EmrtdSm(op: 2, fileId: 0x0101, offset: 0, length: 256)
                         output = r.ok ? r.data.hex : "SM failed, SW=\(String(format: "%04X", r.sw))"
                     }
                 }
             }
-            if !output.isEmpty { Section("Output") { Mono(output) } }
+            if !output.isEmpty { OutputCard(tint: Phreak.cyan, text: output) }
         }
         .navigationTitle("Passport (ICAO 9303)")
         .phreakBackground()
@@ -54,7 +54,7 @@ struct RejsekortView: View {
     var body: some View {
         Form {
             Section("Card identification") {
-                Button("Scan 14B + select Calypso app") {
+                PrimaryActionButton(title: "Scan 14B + Select Calypso App", systemImage: "antenna.radiowaves.left.and.right", tint: Phreak.cyan) {
                     model.run {
                         let scan = try await model.client.hf14bScan()
                         let selectApdu = Data([0x00, 0xA4, 0x04, 0x00, UInt8(Self.calypsoAID.count)]) + Self.calypsoAID + Data([0x00])
@@ -64,7 +64,7 @@ struct RejsekortView: View {
                 }
             }
             Section("Raw APDU") {
-                Button("Read EF_ID (Calypso basic file 0x2000, record 1)") {
+                PrimaryActionButton(title: "Read EF_ID (Record 1)", systemImage: "doc.text", tint: Phreak.cyan) {
                     model.run {
                         let readApdu = Data([0x00, 0xB2, 0x01, 0x04, 0x00])
                         let (_, responses) = try await model.client.hf14b4ReaderApdu([readApdu])
@@ -72,7 +72,7 @@ struct RejsekortView: View {
                     }
                 }
             }
-            if !output.isEmpty { Section("Output") { Mono(output) } }
+            if !output.isEmpty { OutputCard(tint: Phreak.cyan, text: output) }
             Section {
                 Text("Rejsekort's balance/trip-history fields are proprietary and encrypted with Danish-operator keys the device doesn't have — this reads only the public Calypso identification file.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -91,45 +91,45 @@ struct HfExtrasView: View {
     var body: some View {
         Form {
             Section("ST25TB") {
-                Button("Scan ST25TB") {
+                PrimaryActionButton(title: "Scan ST25TB", systemImage: "antenna.radiowaves.left.and.right", tint: Phreak.cyan) {
                     model.run {
                         let s = try await model.client.st25tbScan()
                         output = "UID \(s.uid.hex) chip 0x\(String(s.chipId, radix: 16)) blocks: " + s.blocks.map(\.hex).joined(separator: " ")
                     }
                 }
-                Button("Read emulation image (77B)") {
+                PrimaryActionButton(title: "Read Emulation Image (77B)", systemImage: "doc.text", tint: Phreak.cyan) {
                     model.run { output = try await model.client.st25tbGetEmuData().hex }
                 }
             }
             Section("ST25TA (Type 4A / NDEF)") {
-                Button("Get info") {
+                PrimaryActionButton(title: "Get Info", systemImage: "info.circle", tint: Phreak.cyan) {
                     model.run {
                         let i = try await model.client.st25taGetInfo()
                         output = "NDEF size \(i.ndefSize)\nCC \(i.cc.hex)"
                     }
                 }
-                Button("Read NDEF (first 64 bytes)") {
+                PrimaryActionButton(title: "Read NDEF (first 64 bytes)", systemImage: "doc.text", tint: Phreak.cyan) {
                     model.run { output = try await model.client.st25taReadNdef(offset: 0, length: 64).hex }
                 }
             }
             Section("DESFire") {
-                Button("Get info") {
+                PrimaryActionButton(title: "Get Info", systemImage: "info.circle", tint: Phreak.cyan) {
                     model.run {
                         let i = try await model.client.desfireGetInfo()
                         output = "UID \(i.uid.hex)\napps \(i.numApps) files \(i.numFiles)\npool \(i.poolUsed)/\(i.poolSize)"
                     }
                 }
-                Button("Reader: get version (real card)") {
+                PrimaryActionButton(title: "Reader: Get Version (real card)", systemImage: "antenna.radiowaves.left.and.right", tint: Phreak.cyan) {
                     model.run { output = try await model.client.desfireReaderGetVersion().hex }
                 }
-                Button("Get stats") {
+                PrimaryActionButton(title: "Get Stats", systemImage: "chart.bar", tint: Phreak.cyan) {
                     model.run {
                         let s = try await model.client.desfireGetStats()
                         output = "rx \(s.framesRx) tx \(s.framesTx) errs \(s.engineErrors)"
                     }
                 }
             }
-            if !output.isEmpty { Section("Output") { Mono(output) } }
+            if !output.isEmpty { OutputCard(tint: Phreak.cyan, text: output) }
         }
         .navigationTitle("HF Extras (14B/DESFire)")
         .phreakBackground()

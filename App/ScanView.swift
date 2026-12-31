@@ -12,7 +12,7 @@ struct ScanView: View {
             scanHero
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
-            Section { ForEach(lines, id: \.self) { Mono($0) } } header: { SectionLabel("Result", "doc.text.magnifyingglass", Phreak.cyan) }
+            if !lines.isEmpty { OutputLinesCard(tint: Phreak.cyan, lines: lines) }
             Section { } header: { SectionLabel("Store a Card", "doc.on.doc", Phreak.cyan) }
             navRow("Clone MIFARE Classic to Slot", "doc.on.doc") { CloneMfcView() }
             Section { } header: { SectionLabel("Attacks & Raw Access", "bolt.shield", Phreak.red) }
@@ -48,7 +48,7 @@ struct ScanView: View {
                 Text("Place a card on the device to scan")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                PrimaryActionButton(title: "Scan HF 14A", systemImage: "antenna.radiowaves.left.and.right", disabled: scanning) {
+                PrimaryActionButton(title: "Scan HF 14A", systemImage: "antenna.radiowaves.left.and.right", tint: Phreak.cyan, disabled: scanning) {
                     scanning = true
                     lines = []
                     model.run {
