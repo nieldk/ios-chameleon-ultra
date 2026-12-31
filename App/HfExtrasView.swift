@@ -11,6 +11,9 @@ struct HfExtrasView: View {
     @State private var desAidHex = ""
     @State private var desCredentialHex = ""
     @State private var desProgress = ""
+    @State private var ndefWriteHex = ""
+    @State private var ndefOffset = "0"
+    @State private var st25taConfigStatus = ""
 
     var body: some View {
         Form {
@@ -35,6 +38,19 @@ struct HfExtrasView: View {
                 PrimaryActionButton(title: "Read NDEF (first 64 bytes)", systemImage: "doc.text", tint: Phreak.cyan) {
                     model.run { output = try await model.client.st25taReadNdef(offset: 0, length: 64).hex }
                 }
+                TextField("Offset", text: $ndefOffset).keyboardType(.numberPad)
+                HexField(title: "NDEF bytes to write (hex)", text: $ndefWriteHex)
+                PrimaryActionButton(title: "Write NDEF", systemImage: "pencil", tint: Phreak.amber) {
+                    model.run {
+                        guard let off = Int(ndefOffset), let d = Data(hex: ndefWriteHex), !d.isEmpty else {
+                            model.error = "Need a numeric offset and hex bytes"
+                            return
+                        }
+                        try await model.client.st25taWriteNdef(offset: off, data: d)
+                        st25taConfigStatus = "Wrote \(d.count) byte(s) at offset \(off)"
+                    }
+                }
+                if !st25taConfigStatus.isEmpty { Text(st25taConfigStatus).font(.footnote).foregroundStyle(.secondary) }
             }
             Section("DESFire") {
                 PrimaryActionButton(title: "Get Info", systemImage: "info.circle", tint: Phreak.cyan) {
