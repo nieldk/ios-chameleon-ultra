@@ -1,0 +1,48 @@
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/SourcePackages/checkouts/ZIPFoundation/Sources/ZIPFoundation/Entry.swift":
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Entry.swiftconstvalues"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Entry.d"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Entry.dia"
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Entry.o"
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Entry.swiftdeps"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/SourcePackages/checkouts/ZIPFoundation/Sources/ZIPFoundation/Shims.swift":
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Shims.swiftconstvalues"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Shims.d"
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Shims.swiftdeps"
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Shims.o"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Shims.dia"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/SourcePackages/checkouts/ZIPFoundation/Sources/ZIPFoundation/Error+ZIP.swift":
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Error+ZIP.swiftconstvalues"
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Error+ZIP.swiftdeps"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Error+ZIP.d"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Error+ZIP.dia"
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Error+ZIP.o"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/SourcePackages/checkouts/ZIPFoundation/Sources/ZIPFoundation/FileManager+ZIP.swift":
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/FileManager+ZIP.d"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/FileManager+ZIP.dia"
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/FileManager+ZIP.o"
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/FileManager+ZIP.swiftdeps"
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/FileManager+ZIP.swiftconstvalues"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/SourcePackages/checkouts/ZIPFoundation/Sources/ZIPFoundation/FileManager+ZIPDeprecated.swift":
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/FileManager+ZIPDeprecated.o"
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/FileManager+ZIPDeprecated.swiftdeps"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/FileManager+ZIPDeprecated.d"
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/FileManager+ZIPDeprecated.swiftconstvalues"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/FileManager+ZIPDeprecated.dia"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/SourcePackages/checkouts/ZIPFoundation/Sources/ZIPFoundation/Entry+ZIP64.swift":
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Entry+ZIP64.o"
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Entry+ZIP64.swiftdeps"
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Entry+ZIP64.swiftconstvalues"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Entry+ZIP64.dia"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/Entry+ZIP64.d"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/SourcePackages/checkouts/ZIPFoundation/Sources/ZIPFoundation/String+ZIP.swift":
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/String+ZIP.swiftdeps"
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/String+ZIP.o"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/String+ZIP.dia"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/String+ZIP.d"
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/String+ZIP.swiftconstvalues"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/SourcePackages/checkouts/ZIPFoundation/Sources/ZIPFoundation/URL+ZIP.swift":
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/URL+ZIP.swiftconstvalues"
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/URL+ZIP.o"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/URL+ZIP.d"
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/URL+ZIP.swiftdeps"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ZIPFoundation.build/Debug-iphonesimulator/ZIPFoundation.build/Objects-normal/x86_64/URL+ZIP.dia"

@@ -1,0 +1,13 @@
+Target dependency graph (6 targets)
+Target 'ChameleonUltra' in project 'ChameleonUltra'
+➜ Explicit dependency on target 'ChameleonKit' in project 'ChameleonKit'
+➜ Explicit dependency on target 'ZIPFoundation' in project 'ZIPFoundation'
+Target 'ZIPFoundation' in project 'ZIPFoundation'
+➜ Explicit dependency on target 'ZIPFoundation' in project 'ZIPFoundation'
+➜ Explicit dependency on target 'ZIPFoundation_ZIPFoundation' in project 'ZIPFoundation'
+Target 'ZIPFoundation' in project 'ZIPFoundation'
+➜ Explicit dependency on target 'ZIPFoundation_ZIPFoundation' in project 'ZIPFoundation'
+Target 'ZIPFoundation_ZIPFoundation' in project 'ZIPFoundation' (no dependencies)
+Target 'ChameleonKit' in project 'ChameleonKit'
+➜ Explicit dependency on target 'ChameleonKit' in project 'ChameleonKit'
+Target 'ChameleonKit' in project 'ChameleonKit' (no dependencies)

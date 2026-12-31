@@ -1,0 +1,4 @@
+module ChameleonKit {
+header "ChameleonKit-Swift.h"
+export *
+}

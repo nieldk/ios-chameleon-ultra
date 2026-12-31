@@ -1,0 +1,24 @@
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/ChameleonKit/Sources/ChameleonKit/MfcAttack.swift":
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/MfcAttack.swiftdeps"
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/MfcAttack.swiftconstvalues"
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/MfcAttack.o"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/MfcAttack.d"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/MfcAttack.dia"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/ChameleonKit/Sources/ChameleonKit/Settings.swift":
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Settings.swiftdeps"
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Settings.swiftconstvalues"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Settings.dia"
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Settings.o"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Settings.d"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/ChameleonKit/Sources/ChameleonKit/Standalone.swift":
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Standalone.d"
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Standalone.swiftconstvalues"
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Standalone.o"
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Standalone.swiftdeps"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Standalone.dia"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/ChameleonKit/Sources/ChameleonKit/Types.swift":
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Types.swiftdeps"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Types.d"
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Types.swiftconstvalues"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Types.dia"
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonKit.build/Debug-iphonesimulator/ChameleonKit.build/Objects-normal/arm64/Types.o"

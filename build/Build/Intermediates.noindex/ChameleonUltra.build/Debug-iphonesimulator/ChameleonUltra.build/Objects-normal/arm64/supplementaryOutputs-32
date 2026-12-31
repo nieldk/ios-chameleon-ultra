@@ -1,0 +1,36 @@
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/App/LFViews.swift":
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/LFViews.d"
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/LFViews.o"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/LFViews.dia"
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/LFViews.swiftconstvalues"
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/LFViews.swiftdeps"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/App/EmulatorViews.swift":
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/EmulatorViews.swiftdeps"
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/EmulatorViews.o"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/EmulatorViews.d"
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/EmulatorViews.swiftconstvalues"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/EmulatorViews.dia"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/App/FirmwareUpdateView.swift":
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/FirmwareUpdateView.swiftconstvalues"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/FirmwareUpdateView.dia"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/FirmwareUpdateView.d"
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/FirmwareUpdateView.o"
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/FirmwareUpdateView.swiftdeps"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/App/MfuNtagView.swift":
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/MfuNtagView.swiftdeps"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/MfuNtagView.d"
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/MfuNtagView.o"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/MfuNtagView.dia"
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/MfuNtagView.swiftconstvalues"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/App/PassportRejsekortView.swift":
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/PassportRejsekortView.o"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/PassportRejsekortView.dia"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/PassportRejsekortView.d"
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/PassportRejsekortView.swiftconstvalues"
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/PassportRejsekortView.swiftdeps"
+"/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/App/PebbleBridge.swift":
+  object: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/PebbleBridge.o"
+  swift-dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/PebbleBridge.swiftdeps"
+  const-values: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/PebbleBridge.swiftconstvalues"
+  dependencies: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/PebbleBridge.d"
+  diagnostics: "/Users/runner/work/ios-chameleon-ultra/ios-chameleon-ultra/build/Build/Intermediates.noindex/ChameleonUltra.build/Debug-iphonesimulator/ChameleonUltra.build/Objects-normal/arm64/PebbleBridge.dia"
