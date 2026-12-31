@@ -87,6 +87,11 @@ public final class DemoTransport: Transport {
 
         case .hf14aScan:
             return ok([4, 0xDE, 0xAD, 0xBE, 0xEF, 0x04, 0x00, 0x08, 0], Status.hfOK)
+        case .hf14aRaw:
+            // Echo a benign 16-byte block-read-shaped reply so offline/demo
+            // mode round-trips hf14aRaw like real hardware (hfOK, not the
+            // generic success status -- the client checks for hfOK).
+            return ok([UInt8](repeating: 0xFF, count: 16), Status.hfOK)
         case .lfSearch: return ok(be16(100) + [0xDE, 0xAD, 0xBE, 0xEF, 0x88], Status.lfOK)
         case .em4x05Scan: return ok(be32(0x00040000) + be32(0x12345678) + be32(0) + [0], Status.lfOK)
         case .ioProxCompose: return ok(d + [UInt8](repeating: 0, count: 12))

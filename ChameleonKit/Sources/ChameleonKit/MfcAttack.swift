@@ -62,7 +62,7 @@ extension Client {
     }
 
     public func mf1DarksideAcquire(block: UInt8, type: MfcKeyType, firstRecover: Bool, syncMax: UInt8) async throws -> (DarksideStatus, DarksideResult?) {
-        var d = Data([type.rawValue, block, firstRecover ? 1 : 0, syncMax])
+        let d = Data([type.rawValue, block, firstRecover ? 1 : 0, syncMax])
         let r = try await send(.mf1DarksideAcquire, d, timeout: Double(syncMax) * 10 + 5, ok: [Status.hfOK])
         guard r.data.count >= 1 else { throw ClientError.badReply }
         let status = DarksideStatus(rawValue: r.data[0]) ?? .tagChanged
@@ -198,8 +198,7 @@ extension Client {
         if options.keepField { flags |= 1 << 3 }
         if options.checkResponseCrc { flags |= 1 << 2 }
         let bits = UInt16(bitlen ?? data.count * 8)
-        var payload = Data([flags]) + Data(be16(UInt16(timeoutMs))) + Data(be16(bits)) + data
-        _ = payload // silence unused warning path if data empty
+        let payload = Data([flags]) + Data(be16(UInt16(timeoutMs))) + Data(be16(bits)) + data
         let r = try await send(.hf14aRaw, payload, timeout: Double(timeoutMs) / 1000 + 1, ok: [Status.hfOK])
         return r.data
     }
