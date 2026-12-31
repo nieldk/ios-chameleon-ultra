@@ -143,10 +143,16 @@ final class CloneTests: XCTestCase {
     }
 
     func testSectorMask() {
-        // 16 sectors * 2 key types = 32 bits set, MSB-first
+        // A set bit means "skip this (sector, key type)" -- verified against
+        // mf1_toolbox_check_keys_of_sectors in mf1_toolbox.c, which only
+        // enters its key-A check when that sector's bit is clear. So for 16
+        // requested sectors, bits 0-31 (sectors 0-15, checked) stay clear and
+        // the out-of-range tail (sectors 16-39) is set to skip. This test
+        // used to assert the opposite -- the inverted reading that was the
+        // actual bug fixed in mf1SectorMask; it was never updated to match.
         let m = [UInt8](mf1SectorMask(16))
-        XCTAssertEqual(Array(m[0...3]), [0xFF, 0xFF, 0xFF, 0xFF])
-        XCTAssertEqual(Array(m[4...9]), [0, 0, 0, 0, 0, 0])
+        XCTAssertEqual(Array(m[0...3]), [0, 0, 0, 0])
+        XCTAssertEqual(Array(m[4...9]), [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF])
     }
 
     func testMf1WriteDump() async throws {
