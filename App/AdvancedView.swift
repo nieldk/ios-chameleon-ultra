@@ -19,6 +19,7 @@ struct AdvancedView: View {
     @State private var hfConfig = Client.Hf14aConfig()
     @State private var confirmWipe = false
     @State private var benchResult = ""
+    @State private var configHex = ""
 
     var modes: [StandaloneMode] {
         guard !available.isEmpty else { return StandaloneMode.allCases }
@@ -54,6 +55,26 @@ struct AdvancedView: View {
                     model.run { current = try await model.client.standaloneSetMode(selected, hostOptedIn: optedIn) }
                 }
             } header: { SectionLabel("Select Mode", "list.bullet", Phreak.red) }
+            Section {
+                // Config blobs are mode-specific (StandalonePage.qml documents each
+                // one's layout -- e.g. NFC Canary: [1, min_level, cooldown_s, flags];
+                // Zigbee: [ver, channel/reserved, dwell u16 LE, ...]; ESB: [1, addr[5],
+                // channel, bitrate, dwell u16 LE]; Spectrum: [1, start u16 LE, count,
+                // repeat]). Rather than build 15 bespoke per-protocol forms, this is a
+                // raw-hex editor against the SAME standaloneGetConfig/SetConfig calls
+                // those forms would use -- every mode's config is reachable today,
+                // just as bytes instead of named fields.
+                HexField(title: "Config (hex) for \(selected.displayName)", text: $configHex)
+                PrimaryActionButton(title: "Get Config", systemImage: "arrow.down.circle", tint: Phreak.cyan) {
+                    model.run { configHex = try await model.client.standaloneGetConfig(selected).hex }
+                }
+                PrimaryActionButton(title: "Set Config", systemImage: "arrow.up.circle", tint: Phreak.cyan) {
+                    model.run {
+                        guard let d = Data(hex: configHex) else { model.error = "Bad hex"; return }
+                        try await model.client.standaloneSetConfig(selected, d)
+                    }
+                }
+            } header: { SectionLabel("Mode Config (raw hex)", "slider.horizontal.3", Phreak.cyan) }
             Section {
                 PrimaryActionButton(title: "Trigger (arm + fire)", systemImage: "bolt.fill", tint: Phreak.red) {
                     model.run { try await model.client.standaloneTrigger() }
