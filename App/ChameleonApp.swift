@@ -10,6 +10,14 @@ struct ChameleonApp: App {
             RootView()
                 .environmentObject(model)
                 .environmentObject(model.ble)
+                // The app paints its own dark background everywhere (Phreak.bg/
+                // .card via .phreakBackground()), but never told SwiftUI the
+                // color scheme is dark. On a device still in Light Mode, system
+                // chrome -- navigation titles, bar-button text, alerts -- kept
+                // rendering with light-mode (dark) text/foreground colors on
+                // top of that dark background, i.e. dark text on a dark
+                // background: unreadable on every screen, not just Connect.
+                .preferredColorScheme(.dark)
         }
     }
 }
