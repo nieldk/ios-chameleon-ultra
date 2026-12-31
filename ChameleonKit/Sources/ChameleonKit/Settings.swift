@@ -1,7 +1,6 @@
 import Foundation
 
 public struct DeviceSettings: Equatable {
-    public static let version: UInt8 = 6
     public static let buttonFunctions = ["None", "Next slot", "Previous slot", "Clone UID", "Battery",
                                          "Field generator", "Standalone disarm", "Standalone toggle",
                                          "Standalone action", "Standalone clear"]
@@ -16,15 +15,25 @@ public struct DeviceSettings: Equatable {
 
 @MainActor
 public extension Client {
+    // GET_DEVICE_SETTINGS returns a fixed 7 + BLE_PAIRING_KEY_LEN (6) = 13-byte prefix
+    // (version, animation, 4 button configs, pairing enable, 6-byte pairing key); sleep
+    // timeout isn't part of this blob (it moved to its own GET/SET_SLEEP_TIMEOUT command
+    // when the on-device settings version was bumped — the firmware's own version byte is
+    // informational only here, not a strict-equality gate, so a future bump doesn't break this).
     func settings() async throws -> DeviceSettings {
         let d = [UInt8](try await send(.getDeviceSettings).data)
-        guard d.count >= 14, d[0] == DeviceSettings.version else { throw ClientError.badReply }
+        guard d.count >= 13 else { throw ClientError.badReply }
         var s = DeviceSettings()
         (s.animationMode, s.buttonA, s.buttonB, s.longA, s.longB) = (d[1], d[2], d[3], d[4], d[5])
         s.pairing = d[6] != 0
         s.pairingKey = String(decoding: d[7..<13], as: UTF8.self)
-        s.sleepTimeout = d[13]
+        s.sleepTimeout = try await sleepTimeout()
         return s
+    }
+
+    func sleepTimeout() async throws -> UInt8 {
+        guard let b = try await send(.getSleepTimeout).data.first else { throw ClientError.badReply }
+        return b
     }
 
     // writes only what changed, then saves to flash

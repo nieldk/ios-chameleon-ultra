@@ -29,7 +29,8 @@ public enum Cmd: UInt16 {
     // settings
     case saveSettings = 1013, resetSettings = 1014, setAnimationMode = 1015
     case setButtonConfig = 1027, setLongButtonConfig = 1029, setPairingKey = 1030, deleteBonds = 1032
-    case getDeviceSettings = 1034, setPairingEnable = 1037, setSleepTimeout = 1040
+    case getDeviceSettings = 1034, setPairingEnable = 1037
+    case getSleepTimeout = 1039, setSleepTimeout = 1040
     case getBleName = 1063, getXtalTrim = 1064, setXtalTrim = 1065, setBleName = 1068
 
     // emulator memory

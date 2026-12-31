@@ -9,7 +9,10 @@ public final class DemoTransport: Transport {
     private var active = 0
     private var slots = (0..<8).map { Slot(id: $0) }
     private var emu: [UInt16: Data] = [:]   // get command -> stored value
-    private var settings: [UInt8] = [6, 0, 1, 2, 3, 3, 0] + Array("123456".utf8) + [8]
+    // 13-byte GET_DEVICE_SETTINGS blob (version, animation, 4 button configs, pairing enable, 6-byte key);
+    // sleep timeout lives separately, matching the firmware's own GET/SET_SLEEP_TIMEOUT command.
+    private var settings: [UInt8] = [8, 0, 1, 2, 3, 3, 0] + Array("123456".utf8)
+    private var sleepTimeout: UInt8 = 8
     private var mf1 = [UInt8](repeating: 0, count: 256 * 16)
     private var mfu = [UInt8](repeating: 0, count: 45 * 4)
     private var mf1Config: [UInt8] = [0, 0, 0, 0, 0]
@@ -102,7 +105,8 @@ public final class DemoTransport: Transport {
         case .setLongButtonConfig where d.count == 2: settings[d[0] == 65 ? 4 : 5] = d[1]
         case .setPairingEnable where d.count == 1: settings[6] = d[0]
         case .setPairingKey where d.count == 6: settings.replaceSubrange(7..<13, with: d)
-        case .setSleepTimeout where d.count == 1: settings[13] = d[0]
+        case .getSleepTimeout: return ok([sleepTimeout])
+        case .setSleepTimeout where d.count == 1: sleepTimeout = d[0]
         case .getBleName: return ok(Array("ChameleonUltra".utf8))
         case .getXtalTrim: return ok([0, 0])
 
