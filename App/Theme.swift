@@ -127,11 +127,16 @@ struct PrimaryActionButton: View {
 
 /// Apply the dark dashboard background behind a List/Form/ScrollView root,
 /// so every tab shares the same base even where it keeps a plain-list layout.
+/// listRowBackground here is an environment value: setting it once at the
+/// List/Form root cascades to every row/section below that doesn't override
+/// it, so plain-list screens get the card tone instead of the system default
+/// without touching each row individually.
 struct PhreakBackground: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scrollContentBackground(.hidden)
             .background(Phreak.bg)
+            .listRowBackground(Phreak.card)
     }
 }
 

@@ -13,9 +13,11 @@ struct PebbleBridgeView: View {
             } header: { SectionLabel("Bridge", "applewatch", Phreak.violet) }
             Section {
                 if bridge.paired { Label("A watch is paired.", systemImage: "checkmark.circle.fill").foregroundStyle(Phreak.green) }
-                Button(bridge.pairSecondsLeft > 0 ? "Waiting… \(bridge.pairSecondsLeft)s" : "Pair new watch (60s window)") {
-                    bridge.pair()
-                }
+                PrimaryActionButton(
+                    title: bridge.pairSecondsLeft > 0 ? "Waiting… \(bridge.pairSecondsLeft)s" : "Pair New Watch (60s window)",
+                    systemImage: "applewatch.radiowaves.left.and.right",
+                    disabled: bridge.pairSecondsLeft > 0
+                ) { bridge.pair() }
                 Text("Open the watch app once this is tapped — the first token it sends within 60s is accepted.")
                     .font(.footnote).foregroundStyle(.secondary)
             } header: { SectionLabel("Pairing", "person.badge.key", Phreak.violet) }

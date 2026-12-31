@@ -4,26 +4,56 @@ import SwiftUI
 // everything here acts on the active slot
 struct EmulatorView: View {
     @EnvironmentObject var model: AppModel
+    private let columns = [GridItem(.flexible()), GridItem(.flexible())]
 
     var body: some View {
-        List {
-            PhreakHeader(subtitle: "active-slot emulation", tint: Phreak.violet)
-            if let s = model.slots.first(where: { $0.id == model.active }) {
-                Section { } header: { SectionLabel("Active Slot \(s.id + 1)", "square.grid.2x2.fill", Phreak.violet) }
-                LabeledContent("HF", value: TagType.name(s.hfType))
-                LabeledContent("LF", value: TagType.name(s.lfType))
-                Section { } header: { SectionLabel("Edit", "pencil", Phreak.violet) }
-                if let p = LFProtocol.of(s.lfType), p.set != nil {
-                    NavigationLink { LFEmuView(proto: p) } label: { Label("LF ID", systemImage: "antenna.radiowaves.left.and.right").foregroundStyle(Phreak.amber) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                PhreakHeader(subtitle: "active-slot emulation", tint: Phreak.violet)
+                if let s = model.slots.first(where: { $0.id == model.active }) {
+                    CardSurface {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Active Slot \(s.id + 1)").font(.title3.weight(.bold))
+                            HStack { Text("HF").foregroundStyle(.secondary); Spacer(); Mono(TagType.name(s.hfType)) }.font(.subheadline)
+                            HStack { Text("LF").foregroundStyle(.secondary); Spacer(); Mono(TagType.name(s.lfType)) }.font(.subheadline)
+                        }
+                    }
+                    Text("Edit").font(.headline).foregroundStyle(.secondary)
+                    LazyVGrid(columns: columns, spacing: 14) {
+                        if let p = LFProtocol.of(s.lfType), p.set != nil {
+                            NavigationLink { LFEmuView(proto: p) } label: {
+                                GridTileLabel(title: "LF ID", systemImage: "antenna.radiowaves.left.and.right", tint: Phreak.amber)
+                            }
+                        }
+                        if s.lfType == 400 {
+                            NavigationLink { Hitag2View() } label: {
+                                GridTileLabel(title: "Hitag2 Pages", systemImage: "lock.rectangle", tint: Phreak.amber)
+                            }
+                        }
+                        if s.hfType >= 1000 && s.hfType < 4000 {
+                            NavigationLink { AntiCollView() } label: {
+                                GridTileLabel(title: "UID / ATQA / SAK", systemImage: "number", tint: Phreak.cyan)
+                            }
+                        }
+                        if mf1Blocks(s.hfType) > 0 {
+                            NavigationLink { MF1View(blocks: mf1Blocks(s.hfType)) } label: {
+                                GridTileLabel(title: "MIFARE Classic", systemImage: "square.stack.3d.up.fill", tint: Phreak.cyan)
+                            }
+                        }
+                        if (1100...1108).contains(s.hfType) {
+                            NavigationLink { MFUView() } label: {
+                                GridTileLabel(title: "Ultralight / NTAG", systemImage: "tag.fill", tint: Phreak.cyan)
+                            }
+                        }
+                    }
+                } else {
+                    CardSurface { Text("No active slot data yet").foregroundStyle(.secondary) }
                 }
-                if s.lfType == 400 { NavigationLink { Hitag2View() } label: { Label("Hitag2 pages", systemImage: "lock.rectangle").foregroundStyle(Phreak.amber) } }
-                if s.hfType >= 1000 && s.hfType < 4000 { NavigationLink { AntiCollView() } label: { Label("UID, ATQA, SAK, ATS", systemImage: "number").foregroundStyle(Phreak.cyan) } }
-                if mf1Blocks(s.hfType) > 0 { NavigationLink { MF1View(blocks: mf1Blocks(s.hfType)) } label: { Label("MIFARE Classic", systemImage: "square.stack.3d.up.fill").foregroundStyle(Phreak.cyan) } }
-                if (1100...1108).contains(s.hfType) { NavigationLink { MFUView() } label: { Label("Ultralight / NTAG", systemImage: "tag.fill").foregroundStyle(Phreak.cyan) } }
             }
+            .padding(16)
         }
         .navigationTitle("Emulator")
-        .phreakBackground()
+        .background(Phreak.bg)
         .refreshable { model.run { try await model.refresh() } }
     }
 }

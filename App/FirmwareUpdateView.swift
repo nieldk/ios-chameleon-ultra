@@ -13,6 +13,9 @@ struct FirmwareUpdateView: View {
     var body: some View {
         Form {
             PhreakHeader(subtitle: "secure DFU over BLE", tint: Phreak.amber)
+            progressHero
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             Section {
                 Button("Read versions") {
                     model.run {
@@ -26,15 +29,16 @@ struct FirmwareUpdateView: View {
             Section {
                 Text("The device reboots into its Nordic Secure DFU bootloader and disconnects from this app — that's expected.")
                     .font(.footnote).foregroundStyle(.secondary)
-                Button("Enter bootloader") { model.client.enterBootloader() }
+                PrimaryActionButton(title: "Enter Bootloader", systemImage: "arrow.triangle.2.circlepath") {
+                    model.client.enterBootloader()
+                }
             } header: { SectionLabel("1. Enter DFU Mode", "arrow.triangle.2.circlepath", Phreak.amber) }
             Section {
                 Text("Pick the .zip DFU package produced by the firmware's build.sh (manifest.json + .dat + .bin).")
                     .font(.footnote).foregroundStyle(.secondary)
-                Button("Choose package and flash…") { picking = true }
-                ProgressView(value: dfu.progress)
-                Text(dfu.status).font(.footnote).foregroundStyle(.secondary)
-                if let error { Text(error).font(.footnote).foregroundStyle(Phreak.red) }
+                PrimaryActionButton(title: "Choose Package and Flash…", systemImage: "square.and.arrow.down") {
+                    picking = true
+                }
             } header: { SectionLabel("2. Flash a Firmware Package", "square.and.arrow.down", Phreak.amber) }
         }
         .navigationTitle("Firmware Update")
@@ -53,5 +57,26 @@ struct FirmwareUpdateView: View {
                 error = e.localizedDescription
             }
         }
+    }
+
+    private var progressHero: some View {
+        CardSurface {
+            VStack(spacing: 10) {
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 28))
+                    .foregroundStyle(Phreak.amber)
+                Text(dfu.status)
+                    .font(.subheadline.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                ProgressView(value: dfu.progress)
+                    .tint(Phreak.amber)
+                if let error {
+                    Text(error).font(.caption).foregroundStyle(Phreak.red).multilineTextAlignment(.center)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
     }
 }

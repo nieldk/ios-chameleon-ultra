@@ -4,21 +4,14 @@ import SwiftUI
 struct LFView: View {
     @EnvironmentObject var model: AppModel
     @State private var result = ""
+    @State private var searching = false
 
     var body: some View {
         List {
             PhreakHeader(subtitle: "low frequency", tint: Phreak.amber)
-            Section { } header: { SectionLabel("Search", "magnifyingglass", Phreak.amber) }
-            Button {
-                result = "Searching"
-                model.run {
-                    result = ""
-                    let r = try await model.client.searchLF()
-                    let p = LFProtocol.of(r.type)
-                    result = "\(TagType.name(r.type))  \(p?.format(r.id) ?? r.id.hex)"
-                }
-            } label: { Label("Search all protocols", systemImage: "antenna.radiowaves.left.and.right").foregroundStyle(Phreak.amber) }
-            if !result.isEmpty { Mono(result) }
+            searchHero
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
             Section { } header: { SectionLabel("Read & Clone", "doc.on.doc", Phreak.amber) }
             ForEach(LFProtocol.all) { p in
                 NavigationLink { LFProtocolView(proto: p) } label: { Label(p.name, systemImage: "waveform.path").foregroundStyle(Phreak.amber) }
@@ -30,6 +23,36 @@ struct LFView: View {
         }
         .navigationTitle("LF")
         .phreakBackground()
+    }
+
+    private var searchHero: some View {
+        CardSurface {
+            VStack(spacing: 14) {
+                Image(systemName: "antenna.radiowaves.left.and.right.circle")
+                    .font(.system(size: 34))
+                    .foregroundStyle(Phreak.amber)
+                Text(searching ? "Searching…" : "Ready to Search")
+                    .font(.title3.weight(.bold))
+                Text("Place a card on the device to search all LF protocols")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                PrimaryActionButton(title: "Search All Protocols", systemImage: "magnifyingglass", disabled: searching) {
+                    searching = true
+                    result = ""
+                    model.run {
+                        defer { searching = false }
+                        let r = try await model.client.searchLF()
+                        let p = LFProtocol.of(r.type)
+                        result = "\(TagType.name(r.type))  \(p?.format(r.id) ?? r.id.hex)"
+                    }
+                }
+                if !result.isEmpty { Mono(result) }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
     }
 }
 

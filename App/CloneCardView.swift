@@ -25,7 +25,7 @@ struct CloneMfcView: View {
             Section { } header: { SectionLabel("Clone to Slot", "doc.on.doc", Phreak.cyan) }
 
             Section("1. Scan the physical card") {
-                Button("Scan HF14A") {
+                PrimaryActionButton(title: "Scan HF14A", systemImage: "antenna.radiowaves.left.and.right", disabled: busy) {
                     status = "Scanning…"; busy = true
                     model.run {
                         defer { busy = false }
@@ -37,7 +37,6 @@ struct CloneMfcView: View {
                         status = "Found UID \(t.uid.hex)  SAK \(String(format: "%02X", t.sak))"
                     }
                 }
-                .disabled(busy)
                 if let tag {
                     Mono("UID \(tag.uid.hex)  ATQA \(tag.atqa.hex)  SAK \(String(format: "%02X", tag.sak))")
                     Picker("Card type", selection: $type) {
@@ -51,7 +50,7 @@ struct CloneMfcView: View {
                     Text("One key per line, hex. The built-in list covers the common defaults.")
                         .font(.caption).foregroundStyle(.secondary)
                     TextEditor(text: $keysText).font(.footnote.monospaced()).frame(minHeight: 100)
-                    Button("Find keys (\(mf1SectorCount(type)) sectors)") {
+                    PrimaryActionButton(title: "Find Keys (\(mf1SectorCount(type)) sectors)", systemImage: "key.fill", disabled: busy) {
                         let keys = keysText.split(separator: "\n").compactMap { Data(hex: String($0)) }
                         guard !keys.isEmpty else { model.error = "No valid hex keys"; return }
                         guard keys.count <= 83 else { model.error = "At most 83 keys per search"; return }
@@ -70,7 +69,6 @@ struct CloneMfcView: View {
                             status = "\(f.count)/\(mf1SectorCount(type)) sectors keyed"
                         }
                     }
-                    .disabled(busy)
                     if !found.isEmpty {
                         Mono((0..<mf1SectorCount(type)).map { found[$0] != nil ? "✓" : "·" }.joined())
                     }
@@ -79,7 +77,7 @@ struct CloneMfcView: View {
 
             if let tag, !found.isEmpty {
                 Section("3. Dump the card") {
-                    Button("Read \(mf1Blocks(type)) blocks with found keys") {
+                    PrimaryActionButton(title: "Read \(mf1Blocks(type)) Blocks", systemImage: "square.stack.3d.down.forward", disabled: busy) {
                         status = "Reading…"; busy = true
                         model.run {
                             defer { busy = false }
@@ -89,7 +87,6 @@ struct CloneMfcView: View {
                                 : "Dumped with \(incompleteSectors.count) sector(s) missing a key: \(incompleteSectors.map { $0 + 1 })"
                         }
                     }
-                    .disabled(busy)
                 }
             }
 
@@ -103,7 +100,7 @@ struct CloneMfcView: View {
                         Text("Sectors without a recovered key are written as zeros.")
                             .font(.caption).foregroundStyle(Phreak.amber)
                     }
-                    Button("Write dump to Slot \(targetSlot + 1) (resets slot)") {
+                    PrimaryActionButton(title: "Write to Slot \(targetSlot + 1) (resets slot)", systemImage: "square.and.arrow.down.on.square", disabled: busy) {
                         status = "Writing…"; busy = true
                         model.run {
                             defer { busy = false }
@@ -119,7 +116,6 @@ struct CloneMfcView: View {
                             status = "Slot \(targetSlot + 1) now emulates this card"
                         }
                     }
-                    .disabled(busy)
                 }
             }
 
