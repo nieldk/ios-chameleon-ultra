@@ -123,3 +123,38 @@ final class StageTwoTests: XCTestCase {
         XCTAssertEqual(a.uid.hex, "DEADBEEF")
     }
 }
+
+@MainActor
+final class CloneTests: XCTestCase {
+    func testSectorLayout() {
+        XCTAssertEqual(mf1SectorCount(1000), 5)
+        XCTAssertEqual(mf1SectorCount(1001), 16)
+        XCTAssertEqual(mf1SectorCount(1002), 32)
+        XCTAssertEqual(mf1SectorCount(1003), 40)
+        XCTAssertEqual(mf1SectorFirstBlock(0), 0)
+        XCTAssertEqual(mf1SectorFirstBlock(15), 60)
+        XCTAssertEqual(mf1SectorFirstBlock(32), 128)
+        XCTAssertEqual(mf1SectorFirstBlock(39), 240)
+        XCTAssertEqual(mf1SectorBlockCount(31), 4)
+        XCTAssertEqual(mf1SectorBlockCount(32), 16)
+        XCTAssertEqual(mf1SectorOf(block: 63), 15)
+        XCTAssertEqual(mf1SectorOf(block: 128), 32)
+        XCTAssertEqual(mf1SectorOf(block: 255), 39)
+    }
+
+    func testSectorMask() {
+        // 16 sectors * 2 key types = 32 bits set, MSB-first
+        let m = [UInt8](mf1SectorMask(16))
+        XCTAssertEqual(Array(m[0...3]), [0xFF, 0xFF, 0xFF, 0xFF])
+        XCTAssertEqual(Array(m[4...9]), [0, 0, 0, 0, 0, 0])
+    }
+
+    func testMf1WriteDump() async throws {
+        let c = Client(), demo = DemoTransport()
+        c.attach(demo)
+        let blocks = (0..<64).map { Data(repeating: UInt8($0 & 0xFF), count: 16) }
+        try await c.mf1WriteDump(blocks)
+        let read = try await c.mf1Read(count: 64)
+        XCTAssertEqual(read, blocks)
+    }
+}

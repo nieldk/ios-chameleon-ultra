@@ -19,6 +19,20 @@ public struct NestedNt: Sendable, Equatable { public let nt: UInt32, ntEnc: UInt
 
 public struct MfcKeyFound: Sendable, Equatable { public let sector: Int, type: MfcKeyType, key: Data }
 
+/// common/default MIFARE Classic keys (the usual libnfc/mfoc/PM3 dictionary entries)
+public let mf1DefaultKeys: [Data] = [
+    "FFFFFFFFFFFF", "000000000000", "A0A1A2A3A4A5", "D3F7D3F7D3F7", "B0B1B2B3B4B5",
+    "4D3A99C351DD", "1A982C7E459A", "AABBCCDDEEFF", "714C5C886E97", "587EE5F9350F",
+    "A0478CC39091", "533CB6C723F6", "8FD0A4F256E9",
+].compactMap { Data(hex: $0) }
+
+/// mask covering (sector, key type) bits 0..<(sectorCount*2) for mf1CheckKeysOfSectors
+public func mf1SectorMask(_ sectorCount: Int) -> Data {
+    var bits = [UInt8](repeating: 0, count: 10)
+    for bit in 0..<min(sectorCount * 2, 80) { bits[bit / 8] |= 1 << (7 - bit % 8) }
+    return Data(bits)
+}
+
 extension Client {
     // MARK: Reader attacks
 

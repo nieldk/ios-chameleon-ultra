@@ -37,6 +37,24 @@ public func mf1Blocks(_ type: UInt16) -> Int {
     }
 }
 
+// MARK: MIFARE Classic sector layout
+// Sectors 0-31 hold 4 blocks each; 4K-only sectors 32-39 hold 16 blocks each.
+// Valid for every type mf1Blocks() recognizes, since only the 4K sizes (256 blocks) reach block 128+.
+
+public func mf1SectorCount(_ type: UInt16) -> Int {
+    switch type {
+    case 1000: return 5
+    case 1001: return 16
+    case 1002, 1004: return 32
+    case 1003, 1005: return 40
+    default: return 0
+    }
+}
+
+public func mf1SectorFirstBlock(_ sector: Int) -> Int { sector < 32 ? sector * 4 : 128 + (sector - 32) * 16 }
+public func mf1SectorBlockCount(_ sector: Int) -> Int { sector < 32 ? 4 : 16 }
+public func mf1SectorOf(block: Int) -> Int { block < 128 ? block / 4 : 32 + (block - 128) / 16 }
+
 @MainActor
 public extension Client {
     private func flag(_ cmd: Cmd, _ v: Bool) async throws {
@@ -112,6 +130,16 @@ public extension Client {
     func mf1Write(block: Int, _ data: Data) async throws {
         guard data.count == 16 else { throw ClientError.status(0x60) }
         _ = try await send(.mf1WriteBlock, Data([UInt8(block)]) + data)
+        try await saveSlots()
+    }
+
+    /// Writes a full set of emulator-memory blocks (e.g. a cloned card dump) in one pass,
+    /// saving the slot config once at the end instead of after every block.
+    func mf1WriteDump(_ blocks: [Data]) async throws {
+        for (i, d) in blocks.enumerated() {
+            guard d.count == 16 else { throw ClientError.status(0x60) }
+            _ = try await send(.mf1WriteBlock, Data([UInt8(i)]) + d)
+        }
         try await saveSlots()
     }
 

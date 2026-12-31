@@ -29,6 +29,8 @@ struct ScanView: View {
                 }
             } label: { Label("Scan HF 14B", systemImage: "antenna.radiowaves.left.and.right").foregroundStyle(Phreak.cyan) }
             Section { ForEach(lines, id: \.self) { Mono($0) } } header: { SectionLabel("Result", "doc.text.magnifyingglass", Phreak.cyan) }
+            Section { } header: { SectionLabel("Store a Card", "doc.on.doc", Phreak.cyan) }
+            navRow("Clone MIFARE Classic to Slot", "doc.on.doc") { CloneMfcView() }
             Section { } header: { SectionLabel("Attacks & Raw Access", "bolt.shield", Phreak.red) }
             navRow("MFC Attacks (keys, darkside, dump)", "key.fill") { HfAttacksView() }
             navRow("Raw 14A / Sniff", "waveform") { Hf14ARawView() }
