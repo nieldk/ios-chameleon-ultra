@@ -100,6 +100,9 @@ public final class DemoTransport: Transport {
         case .ioProxDecodeRaw: return ok([0x26, 0x01, 0, 0] + [UInt8](d.prefix(8)))
         case .getFreeMemory: return ok(be32(96 * 1024) + be32(256 * 1024))
         case .hf14aLockUid: return ok([])
+        case .lfXtalStart: return ok([])
+        case .lfXtalRead: return ok(be32(12345) + [0, 1])
+        case .lfXtalStop: return ok(be32(54321) + [1, 0])
         case .mf1CheckKeysOfSectors where d.count >= 16:
             // Synthesize a plausible "found everything not masked" response
             // (490 bytes: 10-byte found bitmap + 80 x 6-byte key slots) using

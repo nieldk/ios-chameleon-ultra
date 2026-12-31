@@ -17,6 +17,7 @@ public enum Cmd: UInt16 {
     case ioProxScan = 3010, ioProxWrite = 3011, ioProxDecodeRaw = 3012, ioProxCompose = 3013, pacScan = 3014, pacWrite = 3015
     case adcGenericRead = 3009
     case hf14aLockUid = 2031
+    case lfXtalStart = 3042, lfXtalRead = 3043, lfXtalStop = 3044
     case t55Write = 3016, t55Read = 3017, idteckWrite = 3018, jablotronScan = 3019, jablotronWrite = 3020
     case pyramidScan = 3021, paradoxScan = 3022, paradoxWrite = 3023, fdxbScan = 3024, fdxbWrite = 3025
     case indalaScan = 3026, indalaWrite = 3027, em4x05Scan = 3030, lfSearch = 3033

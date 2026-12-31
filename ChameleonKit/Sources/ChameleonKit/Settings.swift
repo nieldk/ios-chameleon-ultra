@@ -86,4 +86,30 @@ public extension Client {
     func setXtalTrim(_ v: Int16) async throws {
         _ = try await send(.setXtalTrim, Data(be16(UInt16(bitPattern: v))))
     }
+
+    /// One reading from the live LF-crystal tick counter (LF_XTAL_START/READ/
+    /// STOP): `ticks` since the counter was armed, `lapsed` set once the
+    /// measurement window has elapsed, `running` while still counting.
+    struct XtalReading: Sendable, Equatable { public let ticks: UInt32, lapsed: Bool, running: Bool }
+
+    /// Arms the live tick counter used to measure the LF crystal's actual
+    /// frequency (as opposed to xtalTrim()'s stored compensation value) --
+    /// read progress with xtalReadTicks(), then xtalStop() to finish.
+    func xtalStart() async throws {
+        _ = try await send(.lfXtalStart)
+    }
+
+    func xtalReadTicks() async throws -> XtalReading {
+        try Self.parseXtalReading(try await send(.lfXtalRead).data)
+    }
+
+    func xtalStop() async throws -> XtalReading {
+        try Self.parseXtalReading(try await send(.lfXtalStop).data)
+    }
+
+    private static func parseXtalReading(_ data: Data) throws -> XtalReading {
+        let d = [UInt8](data)
+        guard d.count >= 6 else { throw ClientError.badReply }
+        return XtalReading(ticks: rd32(d[0..<4]), lapsed: d[4] != 0, running: d[5] != 0)
+    }
 }

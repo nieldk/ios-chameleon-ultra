@@ -7,6 +7,8 @@ struct SettingsView: View {
     @State private var new = DeviceSettings()
     @State private var name = ""
     @State private var trim = ""
+    @State private var measuring = false
+    @State private var measureStatus = ""
     @State private var confirmReset = false
     @State private var confirmBonds = false
     @State private var status = ""
@@ -55,6 +57,31 @@ struct SettingsView: View {
                     }
                     done { try await model.client.setXtalTrim(v) }
                 }
+                if !measuring {
+                    PrimaryActionButton(title: "Measure Live Ticks", systemImage: "waveform.path.ecg", tint: Phreak.cyan) {
+                        measuring = true
+                        done {
+                            try await model.client.xtalStart()
+                            measureStatus = "Measuring… tap Read while armed"
+                        }
+                    }
+                } else {
+                    PrimaryActionButton(title: "Read Ticks", systemImage: "arrow.clockwise", tint: Phreak.cyan) {
+                        done {
+                            let r = try await model.client.xtalReadTicks()
+                            measureStatus = "\(r.ticks) ticks" + (r.lapsed ? " (window elapsed)" : "") + (r.running ? "" : " — stopped")
+                            if !r.running { measuring = false }
+                        }
+                    }
+                    PrimaryActionButton(title: "Stop", systemImage: "stop.circle", tint: Phreak.red) {
+                        done {
+                            let r = try await model.client.xtalStop()
+                            measureStatus = "Final: \(r.ticks) ticks" + (r.lapsed ? " (window elapsed)" : "")
+                            measuring = false
+                        }
+                    }
+                }
+                if !measureStatus.isEmpty { Text(measureStatus).font(.footnote).foregroundStyle(.secondary) }
             }
             Section {
                 PrimaryActionButton(title: "Delete BLE Bonds", systemImage: "trash", tint: Phreak.red) { confirmBonds = true }
