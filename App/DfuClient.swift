@@ -20,10 +20,13 @@ final class DfuClient: NSObject, ObservableObject {
     private var controlPoint: CBCharacteristic?
     private var packetChar: CBCharacteristic?
 
+    private var readyContinuation: CheckedContinuation<Void, Never>?
     private var scanContinuation: CheckedContinuation<CBPeripheral, Error>?
     private var connectContinuation: CheckedContinuation<Void, Error>?
     private var serviceContinuation: CheckedContinuation<Void, Error>?
     private var notifyContinuation: CheckedContinuation<Data, Error>?
+    private var pendingChunks: [Data] = []
+    private var writeReadyContinuation: CheckedContinuation<Void, Never>?
 
     override init() {
         super.init()
@@ -69,10 +72,16 @@ final class DfuClient: NSObject, ObservableObject {
 
     // MARK: - Top-level flow
 
+    private func waitUntilReady() async {
+        if central.state == .poweredOn { return }
+        await withCheckedContinuation { c in readyContinuation = c }
+    }
+
     func run(packageURL: URL) async throws {
         status = "Reading DFU package…"
         let (initPacket, firmware) = try loadPackage(packageURL)
 
+        await waitUntilReady()
         status = "Scanning for bootloader…"
         let p = try await withCheckedThrowingContinuation { (c: CheckedContinuation<CBPeripheral, Error>) in
             scanContinuation = c
@@ -116,6 +125,18 @@ final class DfuClient: NSObject, ObservableObject {
         p.writeValue(Data(bytes), for: cp, type: .withResponse)
     }
 
+    private func writePackets(_ packets: [Data], pk: CBCharacteristic) async {
+        pendingChunks = packets
+        guard let p = peripheral else { return }
+        while !pendingChunks.isEmpty {
+            if p.canSendWriteWithoutResponse {
+                p.writeValue(pendingChunks.removeFirst(), for: pk, type: .withoutResponse)
+            } else {
+                await withCheckedContinuation { c in writeReadyContinuation = c }
+            }
+        }
+    }
+
     private func awaitResponse() async throws -> [UInt8] {
         let data = try await withCheckedThrowingContinuation { (c: CheckedContinuation<Data, Error>) in
             notifyContinuation = c
@@ -147,13 +168,18 @@ final class DfuClient: NSObject, ObservableObject {
         writeCP([0x01, type] + withUnsafeBytes(of: &size) { Array($0) }) // create, little-endian size
         _ = try await awaitResponse()
 
+        // chunked into MTU-sized packets and written with flow control (canSendWriteWithoutResponse /
+        // peripheralIsReady), not fired back-to-back: CoreBluetooth silently drops writes once its
+        // internal queue is full, which corrupts the object's CRC further down without this.
         let mtu = peripheral?.maximumWriteValueLength(for: .withoutResponse) ?? 20
-        var offset = chunk.startIndex
-        while offset < chunk.endIndex {
-            let end = chunk.index(offset, offsetBy: min(mtu, chunk.distance(from: offset, to: chunk.endIndex)))
-            peripheral?.writeValue(chunk[offset..<end], for: pk, type: .withoutResponse)
-            offset = end
+        var packets: [Data] = []
+        var i = chunk.startIndex
+        while i < chunk.endIndex {
+            let end = chunk.index(i, offsetBy: min(mtu, chunk.distance(from: i, to: chunk.endIndex)))
+            packets.append(chunk[i..<end])
+            i = end
         }
+        await writePackets(packets, pk: pk)
 
         writeCP([0x03]) // calculate checksum
         let csum = try await awaitResponse()
@@ -183,7 +209,11 @@ final class DfuClient: NSObject, ObservableObject {
 }
 
 extension DfuClient: CBCentralManagerDelegate, CBPeripheralDelegate {
-    nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {}
+    nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        Task { @MainActor in
+            if central.state == .poweredOn, let c = readyContinuation { readyContinuation = nil; c.resume() }
+        }
+    }
 
     nonisolated func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                                      advertisementData: [String: Any], rssi RSSI: NSNumber) {
@@ -220,12 +250,25 @@ extension DfuClient: CBCentralManagerDelegate, CBPeripheralDelegate {
                 return
             }
             for ch in chars {
-                if ch.uuid == controlPointUUID { controlPoint = ch; peripheral.setNotifyValue(true, for: ch) }
+                if ch.uuid == controlPointUUID { controlPoint = ch }
                 if ch.uuid == packetUUID { packetChar = ch }
             }
-            if controlPoint != nil && packetChar != nil, let c = serviceContinuation {
-                serviceContinuation = nil; c.resume()
+            // Don't resolve yet: subscribing is async too, and the very next step writes a
+            // command expecting a notified reply, so wait for didUpdateNotificationStateFor.
+            guard let cp = controlPoint, packetChar != nil else {
+                if let c = serviceContinuation { serviceContinuation = nil; c.resume(throwing: DfuError.noMatch) }
+                return
             }
+            peripheral.setNotifyValue(true, for: cp)
+        }
+    }
+
+    nonisolated func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        guard characteristic.uuid == controlPointUUID else { return }
+        Task { @MainActor in
+            guard let c = serviceContinuation else { return }
+            serviceContinuation = nil
+            if let error { c.resume(throwing: error) } else { c.resume() }
         }
     }
 
@@ -233,6 +276,12 @@ extension DfuClient: CBCentralManagerDelegate, CBPeripheralDelegate {
         guard characteristic.uuid == controlPointUUID, let data = characteristic.value else { return }
         Task { @MainActor in
             if let c = notifyContinuation { notifyContinuation = nil; c.resume(returning: data) }
+        }
+    }
+
+    nonisolated func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
+        Task { @MainActor in
+            if let c = writeReadyContinuation { writeReadyContinuation = nil; c.resume() }
         }
     }
 }
