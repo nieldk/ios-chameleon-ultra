@@ -61,6 +61,9 @@ struct SettingsView: View {
                 PrimaryActionButton(title: "Reset Settings", systemImage: "arrow.counterclockwise", tint: Phreak.red) { confirmReset = true }
                 if !status.isEmpty { Text(status) }
             }
+            Section {
+                NavigationLink { AboutView() } label: { Label("About", systemImage: "info.circle") }
+            }
         }
         .navigationTitle("Settings")
         .phreakBackground()
