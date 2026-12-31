@@ -56,12 +56,28 @@ struct HfExtrasView: View {
                     model.run { output = "Factory blank: " + (try await model.client.desfireFactoryBlank()).hex }
                 }
             }
+            Section("DESFire — Reader-Mode Scan (real card)") {
+                Text("GetVersion + application-ID enumeration over the generic reader APDU "
+                     + "command — read-only, no key needed.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                PrimaryActionButton(title: "Scan: Version + AIDs", systemImage: "antenna.radiowaves.left.and.right", tint: Phreak.cyan) {
+                    model.run {
+                        let v = try await model.client.desfireGetVersion()
+                        let aids = try await model.client.desfireGetAppIds()
+                        var lines = [
+                            "HW: \(v.vendorName) \(v.typeName) \(v.generationName), storage \(v.storageName), \(v.protocolName)",
+                        ]
+                        if let uid = v.uid { lines.append("UID: \(uid.hex)") }
+                        if let batch = v.batch { lines.append("Batch: \(batch.hex)") }
+                        if let w = v.prodWeek, let y = v.prodYear { lines.append(String(format: "Production: week %02d / 20%02d", Int(w), Int(y))) }
+                        lines.append(aids.isEmpty ? "AIDs: none (PICC master only)" : "AIDs: " + aids.map(\.hex).joined(separator: ", "))
+                        output = lines.joined(separator: "\n")
+                    }
+                }
+            }
             Section("DESFire — Reader-Mode Auth (real card on reader)") {
-                Text("Reads a real DESFire card's key diversification response, ISO7816-4 wrapped. "
-                     + "Only the firmware's own authenticate step runs — no AID database, brute force, or "
-                     + "counterfeit mode: the firmware exposes no generic APDU/AID-enumeration command yet, "
-                     + "so those parts of the Sailfish app's DESFire page aren't portable without new "
-                     + "firmware-side support.")
+                Text("Authenticates against a real card's key diversification response, ISO7816-4 "
+                     + "wrapped, in one firmware call (no per-frame USB round trips).")
                     .font(.footnote).foregroundStyle(.secondary)
                 HexField(title: "Key number (1 byte hex)", text: $desKeyNoHex)
                 Picker("Algorithm", selection: $desAlgorithm) {

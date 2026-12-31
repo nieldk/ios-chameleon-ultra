@@ -16,6 +16,8 @@ public final class DemoTransport: Transport {
     private var mf1 = [UInt8](repeating: 0, count: 256 * 16)
     private var mfu = [UInt8](repeating: 0, count: 45 * 4)
     private var mf1Config: [UInt8] = [0, 0, 0, 0, 0]
+    private var desPendingCmd: UInt8 = 0
+    private var desStep = 0
 
     public init() {
         slots[0] = Slot(id: 0, hfType: 1001, lfType: 100, hfEnabled: true, lfEnabled: true,
@@ -152,6 +154,28 @@ public final class DemoTransport: Transport {
         case .bleBench where d.count == 2:
             let n = Int(d[0]) << 8 | Int(d[1])
             return ok([UInt8](repeating: 0, count: n))
+        case .hf14a4ReaderApdu where d.count >= 5 && d[0] == 0x90:
+            // Native-ISO DESFire envelope: CLA=90 INS=cmd P1 P2 Lc [data] Le.
+            // Canned replies for GetVersion (0x60/0xAF) and GetApplicationIDs
+            // (0x6A/0xAF) so Demo Device's "Scan: Version + AIDs" has
+            // something plausible to show -- everything else just OKs.
+            let insByte = d[1]
+            func wrapped(_ payload: [UInt8], _ sw2: UInt8) -> Frame { ok(payload + [0x91, sw2]) }
+            if insByte == 0x60 { desPendingCmd = 0x60; desStep = 0 }
+            else if insByte == 0x6A { desPendingCmd = 0x6A; desStep = 0 }
+            if insByte == 0x60 {
+                return wrapped([0x04, 0x01, 0x01, 0x01, 0x00, 0x16, 0x05], 0xAF)
+            } else if insByte == 0x6A {
+                return wrapped([0x01, 0x02, 0x03, 0x02, 0x03, 0x04], 0x00)
+            } else if insByte == 0xAF && desPendingCmd == 0x60 {
+                desStep += 1
+                if desStep == 1 { return wrapped([0x04, 0x01, 0x01, 0x01, 0x00, 0x16, 0x05], 0xAF) }
+                // UID(7) + batch(5) + prod week + prod year
+                return wrapped([0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x25, 0x24], 0x00)
+            } else if insByte == 0x5A {
+                return wrapped([], 0x00)
+            }
+            return wrapped([], 0x00)
         case .hf14aAuthTrace where d.count >= 8:
             // Synthesize a minimal-but-decodable auth exchange so Demo mode's
             // HF Trace screen has something to show: ANTICOLL reply, SAK,
