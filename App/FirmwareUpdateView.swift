@@ -98,10 +98,13 @@ struct FirmwareUpdateView: View {
                 Text(dfu.status)
                     .font(.subheadline.weight(.semibold))
                     .multilineTextAlignment(.center)
+                    .textSelection(.enabled)
                 ProgressView(value: dfu.progress)
                     .tint(Phreak.amber)
                 if let error {
-                    Text(error).font(.caption).foregroundStyle(Phreak.red).multilineTextAlignment(.center)
+                    Text(error).font(.caption).foregroundStyle(Phreak.red)
+                        .multilineTextAlignment(.center)
+                        .textSelection(.enabled)
                 }
             }
             .frame(maxWidth: .infinity)

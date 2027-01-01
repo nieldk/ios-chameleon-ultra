@@ -27,6 +27,12 @@ final class DfuClient: NSObject, ObservableObject {
     private var notifyContinuation: CheckedContinuation<Data, Error>?
     private var pendingChunks: [Data] = []
     private var writeReadyContinuation: CheckedContinuation<Void, Never>?
+    // Set once run() has thrown or returned. A disconnect that arrives after
+    // that point is the device rebooting out of DFU mode -- expected whether
+    // the update succeeded or the bootloader just rejected the image -- not
+    // new information, so it must not stomp a more specific status (e.g. a
+    // rejection's result code) that was already surfaced.
+    private var finished = false
 
     override init() {
         super.init()
@@ -34,13 +40,58 @@ final class DfuClient: NSObject, ObservableObject {
     }
 
     enum DfuError: LocalizedError {
-        case badPackage, noMatch, writeFailed, badResponse(UInt8), noPeripheral, disconnected(Error?)
+        case badPackage, noMatch, writeFailed, badResponse(UInt8, UInt8?), noPeripheral, disconnected(Error?)
+
+        // Matches nrf_dfu_req_handler.h's nrf_dfu_result_t (the Control Point's
+        // primary result byte).
+        private static func resultName(_ r: UInt8) -> String {
+            switch r {
+            case 0x00: return "invalid opcode"
+            case 0x02: return "opcode not supported"
+            case 0x03: return "missing or invalid parameter"
+            case 0x04: return "not enough memory for the data object"
+            case 0x05: return "data object does not match the firmware/hardware requirements, or the signature is wrong"
+            case 0x07: return "not a valid object type"
+            case 0x08: return "operation not permitted in the current DFU state"
+            case 0x0A: return "operation failed"
+            case 0x0B: return "extended error"
+            default: return "result code \(r)"
+            }
+        }
+
+        // Matches nrf_dfu_handling_error.h's nrf_dfu_ext_error_code_t -- the
+        // byte that follows a primary result of 0x0B (EXT_ERROR), with the
+        // actual reason.
+        private static func extendedName(_ e: UInt8) -> String {
+            switch e {
+            case 0x00: return "no extended error code was set (bootloader-side bug)"
+            case 0x01: return "invalid error code"
+            case 0x02: return "command format was incorrect"
+            case 0x03: return "command not supported or unknown"
+            case 0x04: return "init command invalid (incorrect format, or missing fields for the current policy)"
+            case 0x05: return "firmware version too low (must be greater than the version already installed)"
+            case 0x06: return "hardware version of the device doesn't match what the update requires"
+            case 0x07: return "none of the update's supported SoftDevices match the one installed"
+            case 0x08: return "init packet has no signature"
+            case 0x09: return "hash type in the init packet isn't supported"
+            case 0x0A: return "couldn't calculate the firmware image's hash"
+            case 0x0B: return "signature type is unknown or unsupported"
+            case 0x0C: return "received firmware's hash doesn't match the init packet's hash (signature/CRC mismatch)"
+            case 0x0D: return "not enough flash space for the firmware"
+            default: return "extended error code \(e)"
+            }
+        }
+
         var errorDescription: String? {
             switch self {
             case .badPackage: return "Not a valid DFU package (missing manifest.json)"
             case .noMatch: return "No device advertising the DFU service was found"
             case .writeFailed: return "BLE write failed"
-            case .badResponse(let r): return "Device rejected the step (result code \(r))"
+            case .badResponse(let r, let ext):
+                if r == 0x0B, let ext {
+                    return "Device rejected the step: \(Self.extendedName(ext))"
+                }
+                return "Device rejected the step: \(Self.resultName(r))"
             case .noPeripheral: return "Not connected"
             case .disconnected(let e):
                 return "Bootloader disconnected mid-transfer"
@@ -81,6 +132,8 @@ final class DfuClient: NSObject, ObservableObject {
     }
 
     func run(packageURL: URL) async throws {
+        finished = false
+        defer { finished = true }
         status = "Reading DFU package…"
         let (initPacket, firmware) = try loadPackage(packageURL)
 
@@ -145,8 +198,14 @@ final class DfuClient: NSObject, ObservableObject {
             notifyContinuation = c
         }
         let b = [UInt8](data)
-        guard b.count >= 3, b[0] == 0x60 else { throw DfuError.badResponse(0xFF) }
-        guard b[2] == 0x01 else { throw DfuError.badResponse(b[2]) }
+        guard b.count >= 3, b[0] == 0x60 else { throw DfuError.badResponse(0xFF, nil) }
+        guard b[2] == 0x01 else {
+            // Primary result 0x0B (EXT_ERROR) carries one more byte with the
+            // actual reason (nrf_dfu_handling_error.h) -- without it every
+            // rejection just reads "result code 11" regardless of cause.
+            let ext: UInt8? = (b[2] == 0x0B && b.count >= 4) ? b[3] : nil
+            throw DfuError.badResponse(b[2], ext)
+        }
         return b
     }
 
@@ -186,10 +245,10 @@ final class DfuClient: NSObject, ObservableObject {
 
         writeCP([0x03]) // calculate checksum
         let csum = try await awaitResponse()
-        guard csum.count >= 11 else { throw DfuError.badResponse(0xFE) }
+        guard csum.count >= 11 else { throw DfuError.badResponse(0xFE, nil) }
         let gotCrc = UInt32(csum[7]) | (UInt32(csum[8]) << 8) | (UInt32(csum[9]) << 16) | (UInt32(csum[10]) << 24)
         let wantCrc = crc32(chunk)
-        guard gotCrc == wantCrc else { throw DfuError.badResponse(0xFD) }
+        guard gotCrc == wantCrc else { throw DfuError.badResponse(0xFD, nil) }
 
         writeCP([0x04]) // execute
         _ = try await awaitResponse()
@@ -257,7 +316,14 @@ extension DfuClient: CBCentralManagerDelegate, CBPeripheralDelegate {
             if let c = serviceContinuation { serviceContinuation = nil; c.resume(throwing: err) }
             if let c = notifyContinuation { notifyContinuation = nil; c.resume(throwing: err) }
             if let c = writeReadyContinuation { writeReadyContinuation = nil; c.resume() }
-            status = err.errorDescription ?? "Disconnected"
+            // Only overwrite status while run() is still in flight (one of the
+            // continuations above was genuinely outstanding). Once run() has
+            // already thrown or returned, this disconnect is just the
+            // bootloader rebooting out of DFU mode -- replacing e.g. "Device
+            // rejected the step (result code 11)" with a generic "disconnected"
+            // message here would erase the one piece of diagnostic text the
+            // whole flash attempt produced.
+            if !finished { status = err.errorDescription ?? "Disconnected" }
         }
     }
 
