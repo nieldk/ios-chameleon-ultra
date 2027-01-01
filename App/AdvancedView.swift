@@ -45,7 +45,7 @@ struct AdvancedView: View {
                 }
             } header: { SectionLabel("Current Mode", "cpu", Phreak.red) }
             Section {
-                Toggle("I understand destructive modes (auto-clone / read-replay)", isOn: $optedIn)
+                Toggle("I understand destructive modes (auto-clone / read-replay / GDB gateway)", isOn: $optedIn)
                 // 23 modes don't fit as individual buttons without turning the screen into a
                 // wall of pills, so this is a picker (scan the names) + one primary action.
                 Picker("Mode", selection: $selected) {

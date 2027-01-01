@@ -13,7 +13,14 @@ public enum StandaloneMode: UInt8, CaseIterable, Sendable {
     case esbPromisc = 0x10, esbInject = 0x11, esbEnum = 0x12, esbPrx = 0x13
     case zbTx = 0x14, acr122u = 0x15, usbMsc = 0x16
 
-    public var needsOptIn: Bool { self == .autoClone || self == .readReplay }
+    // Matches firmware's mode_permitted() gate (app_standalone.c): any mode
+    // whose standalone_mode_iface_t sets writes_tag or writes_slot. Autoclone
+    // and read-replay set writes_tag/writes_slot for real tag/slot writes;
+    // gdbGateway sets writes_slot purely to force this same gate, since the
+    // gateway can flash arbitrary memory. Missing a mode here doesn't make it
+    // unsafe -- it makes standaloneSetMode silently send flags=0 regardless
+    // of hostOptedIn, so firmware always answers STATUS_PAR_ERR for it.
+    public var needsOptIn: Bool { self == .autoClone || self == .readReplay || self == .gdbGateway }
 
     public var displayName: String {
         switch self {
