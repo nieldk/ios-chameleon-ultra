@@ -199,6 +199,9 @@ struct T55View: View {
     @State private var q5 = false
     @State private var out = ""
     @State private var pending: (() -> Void)?
+    @State private var dumping = false
+    @State private var dumpLines: [String] = []
+    @State private var dumpStatus = ""
 
     var body: some View {
         Form {
@@ -223,6 +226,28 @@ struct T55View: View {
                 }
             }
             if !out.isEmpty { OutputCard(tint: Phreak.amber, text: out) }
+            Section {
+                PrimaryActionButton(title: dumping ? "Dumping…" : "Dump All Blocks", systemImage: "square.stack.3d.down.forward",
+                                     tint: Phreak.amber, disabled: dumping) {
+                    guard let p = pwd() else { return }
+                    dumping = true
+                    dumpLines = []
+                    model.run {
+                        defer { dumping = false }
+                        try await dumpAll(password: p.value)
+                    }
+                }
+                if !dumpLines.isEmpty { OutputLinesCard(tint: Phreak.amber, lines: dumpLines) }
+                if !dumpStatus.isEmpty { Text(dumpStatus).font(.footnote).foregroundStyle(.secondary) }
+            } header: {
+                Text("Dump")
+            } footer: {
+                // Unlike a MIFARE Classic block, a T55xx block has no fixed
+                // decode -- the current bit rate/biphase setting above is used
+                // for every block, same as reading each one by hand. Saved as
+                // raw demodulated bits, not decoded words.
+                Text("Reads blocks 0-\(page1 ? 3 : 7) with the current bit rate/biphase above and saves the raw bits to a file.")
+            }
             Section("Write") {
                 HexField(title: "Data (4 bytes)", text: $word)
                 PrimaryActionButton(title: "Write Block", systemImage: "square.and.arrow.down", tint: Phreak.amber) {
@@ -247,6 +272,29 @@ struct T55View: View {
                             titleVisibility: .visible) {
             Button("Write", role: .destructive) { pending?() }
         }
+    }
+
+    private func dumpAll(password: UInt32?) async throws {
+        let count = page1 ? 4 : 8
+        var lines: [String] = []
+        for b in 0..<count {
+            let bits = (try? await model.client.t55Read(block: UInt8(b), rfN: rf, password: password,
+                                                         page1: page1, biphase: biphase)) ?? "read failed"
+            lines.append("Block \(b): \(bits)")
+            dumpLines = lines
+            dumpStatus = "Block \(b + 1) of \(count)"
+        }
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let name = "lf-t55-page\(page1 ? 1 : 0)-rf\(rf)\(biphase ? "-biphase" : "").txt"
+        var url = dir.appendingPathComponent(name)
+        var n = 1
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = dir.appendingPathComponent("lf-t55-page\(page1 ? 1 : 0)-rf\(rf)\(biphase ? "-biphase" : "")-\(n).txt")
+            n += 1
+        }
+        let text = lines.joined(separator: "\n") + "\n"
+        dumpStatus = (try? text.write(to: url, atomically: true, encoding: .utf8)) != nil
+            ? "Saved \(url.lastPathComponent)" : "Save failed"
     }
 
     // nil on bad input; value is nil when the field is empty

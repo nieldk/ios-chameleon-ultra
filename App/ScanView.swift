@@ -80,6 +80,7 @@ struct ScanView: View {
             } header: { SectionLabel("Store a Card", "doc.on.doc", Phreak.cyan) }
             Section {
                 navRow("MFC Attacks (keys, darkside, dump)", "key.fill") { HfAttacksView() }
+                navRow("MIFARE Dump (all sectors -> file)", "square.stack.3d.down.forward") { MfcDumpView() }
                 navRow("Autopwn (MFC key recovery)", "bolt.fill") { AutopwnView() }
                 navRow("Nested Attack", "arrow.triangle.branch") { NestedAttackView() }
                 navRow("Darkside Attack", "bolt.shield") { DarksideAttackView() }
