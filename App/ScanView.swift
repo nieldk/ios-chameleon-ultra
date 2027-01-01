@@ -30,43 +30,7 @@ struct ScanView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             if !lines.isEmpty { OutputLinesCard(tint: Phreak.cyan, lines: lines) }
-            Section {
-                Button {
-                    runEnum()
-                } label: {
-                    Label("Enum Tags", systemImage: "square.stack.3d.up.badge.a")
-                }
-                .disabled(enumRunning)
-                ForEach(Array(enumCards.enumerated()), id: \.offset) { idx, tag in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Tag \(idx + 1) / \(enumCards.count)").font(.subheadline.weight(.semibold))
-                        Text(tag.uid.hex).font(.system(.body, design: .monospaced))
-                        Text("SAK 0x" + String(format: "%02X", tag.sak) + "  ATQA " + tag.atqa.hex
-                             + (tag.ats.isEmpty ? "" : "  ATS " + tag.ats.hex))
-                            .font(.caption).foregroundStyle(.secondary)
-                        if idx < enumInfo.count {
-                            let info = enumInfo[idx]
-                            let parts = [
-                                info.mifare ? "MIFARE Classic" : nil,
-                                info.prng.isEmpty ? nil : "PRNG: \(info.prng)",
-                                info.magic.isEmpty ? nil : "Magic: \(info.magic)",
-                            ].compactMap { $0 }
-                            if !parts.isEmpty {
-                                Text(parts.joined(separator: "  \u{2022}  "))
-                                    .font(.footnote).foregroundStyle(.secondary)
-                            }
-                        }
-                        if enumIndex == idx {
-                            Text("Probing (\(enumPhase))…").font(.footnote.italic()).foregroundStyle(Phreak.cyan)
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-            } header: {
-                SectionLabel("Enum (multi-tag)", "square.stack.3d.up.badge.a", Phreak.cyan)
-            } footer: {
-                Text("Scans, then for each tag probes MIFARE support, PRNG class and magic-gen variant -- locking UID-select to each card in turn when more than one tag is in the field.")
-            }
+            enumSection
             if !lastTags.isEmpty {
                 Section {
                     ForEach(Array(lastTags.enumerated()), id: \.offset) { _, tag in
@@ -156,6 +120,58 @@ struct ScanView: View {
     @ViewBuilder
     private func navRow<D: View>(_ title: String, _ icon: String, @ViewBuilder _ dest: () -> D) -> some View {
         NavigationLink { dest() } label: { Label(title, systemImage: icon).foregroundStyle(Phreak.red) }
+    }
+
+    // Split out of `body` -- a Section this size (button + ForEach + per-row
+    // conditionals) inlined directly in the List made the whole `body`
+    // expression too much for the type-checker to solve in reasonable time
+    // (CI build failure: "the compiler is unable to type-check this
+    // expression in reasonable time"). A separate @ViewBuilder property
+    // gives it its own, much smaller expression to solve.
+    @ViewBuilder
+    private var enumSection: some View {
+        Section {
+            Button {
+                runEnum()
+            } label: {
+                Label("Enum Tags", systemImage: "square.stack.3d.up.badge.a")
+            }
+            .disabled(enumRunning)
+            ForEach(Array(enumCards.enumerated()), id: \.offset) { idx, tag in
+                enumCardRow(idx, tag)
+            }
+        } header: {
+            SectionLabel("Enum (multi-tag)", "square.stack.3d.up.badge.a", Phreak.cyan)
+        } footer: {
+            Text("Scans, then for each tag probes MIFARE support, PRNG class and magic-gen variant -- locking UID-select to each card in turn when more than one tag is in the field.")
+        }
+    }
+
+    @ViewBuilder
+    private func enumCardRow(_ idx: Int, _ tag: HF14ATag) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Tag \(idx + 1) / \(enumCards.count)").font(.subheadline.weight(.semibold))
+            Text(tag.uid.hex).font(.system(.body, design: .monospaced))
+            Text("SAK 0x" + String(format: "%02X", tag.sak) + "  ATQA " + tag.atqa.hex
+                 + (tag.ats.isEmpty ? "" : "  ATS " + tag.ats.hex))
+                .font(.caption).foregroundStyle(.secondary)
+            if idx < enumInfo.count {
+                let info = enumInfo[idx]
+                let parts: [String] = [
+                    info.mifare ? "MIFARE Classic" : nil,
+                    info.prng.isEmpty ? nil : "PRNG: \(info.prng)",
+                    info.magic.isEmpty ? nil : "Magic: \(info.magic)",
+                ].compactMap { $0 }
+                if !parts.isEmpty {
+                    Text(parts.joined(separator: "  \u{2022}  "))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            if enumIndex == idx {
+                Text("Probing (\(enumPhase))…").font(.footnote.italic()).foregroundStyle(Phreak.cyan)
+            }
+        }
+        .padding(.vertical, 2)
     }
 
     // "Ready to Scan" hero card: status glyph, then the two scan actions as
