@@ -3,10 +3,11 @@ import ChameleonKit
 import UniformTypeIdentifiers
 
 /// Ports the Sailfish app's LogicPage: arm/stop the internal logic analyser,
-/// read back edge events and the RC522 SPI register-access log. The Sailfish
-/// page draws an interactive zoomable waveform; here events are listed as
-/// text and can be exported as a VCD file (openable in GTKWave/PulseView/
-/// Logic 2 etc.) instead of reimplementing a custom zoom/pan canvas.
+/// read back edge events and the RC522 SPI register-access log, and draw
+/// the same per-channel digital waveform (LogicWaveformSection, in
+/// WaveformPlots.swift) with fit/zoom/pan. Events are also listed as text
+/// and can be exported as a VCD file (openable in GTKWave/PulseView/
+/// Logic 2 etc.) for closer inspection.
 struct LogicAnalyzerView: View {
     @EnvironmentObject var model: AppModel
     @State private var selectedSources: Set<LogicSource> = [.hfCS]
@@ -73,6 +74,12 @@ struct LogicAnalyzerView: View {
                 if !status.isEmpty { Text(status).font(.footnote).foregroundStyle(.secondary) }
             } header: { SectionLabel("Capture", "waveform.path", Phreak.violet) }
             if !events.isEmpty {
+                Section("Waveform") {
+                    LogicWaveformSection(events: events, tickHz: tickHz, initLevels: initLevels,
+                                          channelLabel: { channelName(UInt8($0)) })
+                        .listRowInsets(EdgeInsets())
+                        .padding(8)
+                }
                 Section("Events") {
                     Text("\(events.count) edge(s) across \(selectedSources.count) channel(s)")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -140,15 +147,13 @@ struct LogicAnalyzerView: View {
             out += "\((initLevels >> i) & 1)\(symbols[i])\n"
         }
         out += "$end\n"
-        // Unwrap the free-running 32-bit tick counter in case of wraparound,
-        // and convert ticks to ns using the reported tick rate.
-        var base: UInt64 = 0, prevTs: UInt32 = 0
+        // Same tick-unwrap the waveform plot uses, converted to ns via the
+        // reported tick rate.
         let nsPerTick = tickHz > 0 ? 1_000_000_000.0 / Double(tickHz) : 1.0
+        let ticks = unwrapLogicTicks(events)
         for (i, e) in events.enumerated() {
-            if i == 0 { base = UInt64(e.ts) } else { base += UInt64(e.ts &- prevTs) }
-            prevTs = e.ts
             guard Int(e.channel) < symbols.count else { continue }
-            let ns = UInt64((Double(base) * nsPerTick).rounded())
+            let ns = UInt64((ticks[i] * nsPerTick).rounded())
             out += "#\(ns)\n\(e.level ? 1 : 0)\(symbols[Int(e.channel)])\n"
         }
         vcdDoc = VcdDocument(text: out)
