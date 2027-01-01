@@ -27,6 +27,10 @@ final class DfuClient: NSObject, ObservableObject {
     private var notifyContinuation: CheckedContinuation<Data, Error>?
     private var pendingChunks: [Data] = []
     private var writeReadyContinuation: CheckedContinuation<Void, Never>?
+    // Packet-characteristic write size. Negotiated once from the connection's
+    // MTU, then shrunk to 20 bytes as a last resort if an object keeps failing
+    // its checksum -- matches Sailfish's NordicDfuBle m_pktChunk fallback.
+    private var pktMtu: Int = 20
     // Set once run() has thrown or returned. A disconnect that arrives after
     // that point is the device rebooting out of DFU mode -- expected whether
     // the update succeeded or the bootloader just rejected the image -- not
@@ -163,6 +167,12 @@ final class DfuClient: NSObject, ObservableObject {
         }
 
         guard let cp = controlPoint, let pk = packetChar else { throw DfuError.noPeripheral }
+        pktMtu = min(max(Int(peripheral?.maximumWriteValueLength(for: .withoutResponse) ?? 20), 20), 244)
+
+        // Disable Packet Receipt Notification (nrfutil/Sailfish both do this
+        // explicitly rather than relying on the bootloader's own default).
+        writeCP([0x02, 0x00, 0x00])
+        _ = try await awaitResponse()
 
         status = "Sending init packet…"
         try await sendObject(type: 0x01, data: initPacket, cp: cp, pk: pk)
@@ -225,7 +235,36 @@ final class DfuClient: NSObject, ObservableObject {
         }
     }
 
+    // After a CRC failure, let the bootloader settle before resending the
+    // object: an immediate resend can be answered with INVALID_OBJECT over
+    // BLE (a known bootloader quirk, not specific to this fork --
+    // taichunmin/chameleon-ultra.js#298). Matches Sailfish's NordicDfuBle,
+    // which retries up to 3 times and shrinks to 20-byte packets as a last
+    // resort -- without this, a single dropped packet or CRC mismatch
+    // anywhere in the transfer aborted the whole flash.
+    private static let resendDelayNanos: UInt64 = 300_000_000
+
     private func sendOneObject(type: UInt8, chunk: Data, cp: CBCharacteristic, pk: CBCharacteristic) async throws {
+        var lastError: Error = DfuError.writeFailed
+        for attempt in 0..<3 {
+            if attempt > 0 {
+                try? await Task.sleep(nanoseconds: Self.resendDelayNanos)
+                if attempt >= 2, pktMtu > 20 {
+                    pktMtu = 20
+                    status = "Resend — dropping to 20-byte packets"
+                }
+            }
+            do {
+                try await sendOneObjectAttempt(type: type, chunk: chunk, cp: cp, pk: pk)
+                return
+            } catch {
+                lastError = error
+            }
+        }
+        throw lastError
+    }
+
+    private func sendOneObjectAttempt(type: UInt8, chunk: Data, cp: CBCharacteristic, pk: CBCharacteristic) async throws {
         var size = UInt32(chunk.count)
         writeCP([0x01, type] + withUnsafeBytes(of: &size) { Array($0) }) // create, little-endian size
         _ = try await awaitResponse()
@@ -233,11 +272,10 @@ final class DfuClient: NSObject, ObservableObject {
         // chunked into MTU-sized packets and written with flow control (canSendWriteWithoutResponse /
         // peripheralIsReady), not fired back-to-back: CoreBluetooth silently drops writes once its
         // internal queue is full, which corrupts the object's CRC further down without this.
-        let mtu = peripheral?.maximumWriteValueLength(for: .withoutResponse) ?? 20
         var packets: [Data] = []
         var i = chunk.startIndex
         while i < chunk.endIndex {
-            let end = chunk.index(i, offsetBy: min(mtu, chunk.distance(from: i, to: chunk.endIndex)))
+            let end = chunk.index(i, offsetBy: min(pktMtu, chunk.distance(from: i, to: chunk.endIndex)))
             packets.append(chunk[i..<end])
             i = end
         }
