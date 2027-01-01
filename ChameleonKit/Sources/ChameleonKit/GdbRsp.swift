@@ -90,11 +90,31 @@ public final class GdbRspSession: ObservableObject {
 
     /// `qRcmd` -- runs a `monitor <command>` and returns its decoded text
     /// reply (e.g. "help", "info", "unlock-app", "lock", "disarm", "reset").
+    ///
+    /// `disarm`/`reset` are special: do_monitor() in gdb_rsp.c sends this
+    /// reply *before* actually leaving the gateway -- "Deferred: the
+    /// standalone tick runs on_exit (gdb_rsp_leave) after this reply is
+    /// out" -- so the device is still speaking RSP for a short, unspecified
+    /// interval after we see a successful reply here. Calling leaveLocally()
+    /// immediately races that: any CLI command we send before the device has
+    /// actually switched back gets parsed as garbage RSP and silently
+    /// dropped, leaving this side thinking it disarmed when the link never
+    /// recovered. Sailfish's GdbClient::monitor() covers this with a fixed
+    /// 400ms QTimer::singleShot before its own setActive(false)/disarmed();
+    /// matched here the same way, so callers don't need to manage the delay
+    /// themselves.
     @discardableResult
     public func monitor(_ command: String) async throws -> String {
-        let hex = Data(command.utf8).map { String(format: "%02x", $0) }.joined()
+        let cmd = command.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hex = Data(cmd.utf8).map { String(format: "%02x", $0) }.joined()
         let reply = try await exchange(Data(("qRcmd," + hex).utf8))
         guard !reply.isEmpty else { throw GdbRspError.deviceRefused }
+        if cmd == "disarm" || cmd == "reset" {
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                self?.leaveLocally()
+            }
+        }
         if reply == Data("OK".utf8) { return "OK" }
         guard let text = Self.hexDecodeASCII(reply) else { throw GdbRspError.malformed }
         return text

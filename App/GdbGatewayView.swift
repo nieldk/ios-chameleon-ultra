@@ -42,7 +42,11 @@ struct GdbGatewayView: View {
                     Label("Armed — link is GDB RSP", systemImage: "ladybug.fill")
                         .foregroundStyle(Phreak.violet)
                     HStack {
-                        Button("monitor disarm") { run { _ = try await session.monitor("disarm"); session.leaveLocally() } }
+                        // monitor() itself defers the local CLI-framing switch ~400ms,
+                        // matching the firmware's own deferred on_exit (gdb_rsp_leave) --
+                        // calling leaveLocally() right here would race ahead of the
+                        // device actually leaving the gateway.
+                        Button("monitor disarm") { run { _ = try await session.monitor("disarm") } }
                         Spacer()
                         Button("Force local disconnect") { session.leaveLocally() }.foregroundStyle(Phreak.red)
                     }
