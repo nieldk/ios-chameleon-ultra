@@ -330,8 +330,25 @@ extension Client {
     /// `targetUid` (exactly 4 bytes), when given, lets each probe verify
     /// block 0 against a specific card's UID when more than one tag may be
     /// in the field; without it, an ACK alone is trusted, matching
-    /// identify_magic_gen()'s own single-tag fallback.
-    public func identifyMagicGen(targetUid: Data? = nil) async throws -> MagicGen? {
+    /// identify_magic_gen()'s own single-tag fallback. `sak`/`atqa` are only
+    /// used (to call hf14aLockUid) when targetUid is given -- pass the same
+    /// card's values from the scan that produced targetUid.
+    ///
+    /// identify_magic_gen()'s own docstring requires the caller to lock the
+    /// UID (hf14a_lock_uid) before calling it with a target in a multi-tag
+    /// field: "so gen3/gen4's auto_select stays pinned to it". The gen1a/GDM
+    /// wakeup steps above don't need this -- their raw 7-bit frame carries
+    /// no UID regardless of any lock, which is exactly why they read block 0
+    /// back out and compare it to targetUid themselves. But the gen3/gen4
+    /// probes below use Raw14AOptions.autoSelect (unchanged, true), which
+    /// without a lock runs ordinary anticollision and answers from whichever
+    /// tag answers first -- not necessarily the one the user pressed this
+    /// button for. In a field with more than one tag, a genuinely magic
+    /// gen3/gen4 card sitting next to the one being probed would get
+    /// attributed to that *other* tag's UID: a real false positive, not a
+    /// detection-logic bug. Locking here (and always unlocking after, success
+    /// or failure) is what was missing.
+    public func identifyMagicGen(targetUid: Data? = nil, sak: UInt8 = 0, atqa: Data = Data([0, 0])) async throws -> MagicGen? {
         if let u = targetUid, u.count != 4 { throw ClientError.badReply }
         var wakeup = Raw14AOptions(); wakeup.appendCrc = false; wakeup.autoSelect = false
         wakeup.keepField = true; wakeup.checkResponseCrc = false
@@ -362,15 +379,30 @@ extension Client {
         if let r = await probe(wake: 0x40, verify: 0x43, result: .gen1a) { return r }
         if let r = await probe(wake: 0x20, verify: 0x23, result: .gen4gdm) { return r }
 
+        if let target = targetUid {
+            // Best-effort: if the lock itself fails (e.g. firmware too old),
+            // fall through and still run the probes unlocked rather than
+            // aborting the whole identify -- same single-tag-field behavior
+            // as before this fix, just without the multi-tag guarantee.
+            try? await hf14aLockUid(uid: target, sak: sak, atqa: atqa)
+        }
+
+        var gen34Result: MagicGen?
         if let gen3 = try? await hf14aRaw(gen34, data: Data([0x90, 0xFB, 0xCC, 0xCC, 0x00]), timeoutMs: 1000),
            gen3.count >= 2, gen3.suffix(2) == Data([0x90, 0x00]) {
-            return .gen3
+            gen34Result = .gen3
+        } else if let gen4 = try? await hf14aRaw(gen34, data: Data([0xCF, 0x00, 0x00, 0x00, 0x00, 0xC6]), timeoutMs: 1000),
+                  !gen4.isEmpty {
+            gen34Result = .gen4gtu
         }
-        if let gen4 = try? await hf14aRaw(gen34, data: Data([0xCF, 0x00, 0x00, 0x00, 0x00, 0xC6]), timeoutMs: 1000),
-           !gen4.isEmpty {
-            return .gen4gtu
-        }
-        return nil
+
+        // Always unlock, whichever probe matched (or neither): this is
+        // global firmware state, not scoped to this call, so leaving it
+        // locked would pin every *other* tag-select operation -- scans,
+        // auths, other probes -- to this one UID until something else
+        // happens to clear it.
+        if targetUid != nil { try? await hf14aUnlockUid() }
+        return gen34Result
     }
 
     public func hf14a4SetAntiColl(uid: Data, atqa: Data, sak: UInt8, ats: Data) async throws {

@@ -34,7 +34,7 @@ final class DfuClient: NSObject, ObservableObject {
     }
 
     enum DfuError: LocalizedError {
-        case badPackage, noMatch, writeFailed, badResponse(UInt8), noPeripheral
+        case badPackage, noMatch, writeFailed, badResponse(UInt8), noPeripheral, disconnected(Error?)
         var errorDescription: String? {
             switch self {
             case .badPackage: return "Not a valid DFU package (missing manifest.json)"
@@ -42,6 +42,9 @@ final class DfuClient: NSObject, ObservableObject {
             case .writeFailed: return "BLE write failed"
             case .badResponse(let r): return "Device rejected the step (result code \(r))"
             case .noPeripheral: return "Not connected"
+            case .disconnected(let e):
+                return "Bootloader disconnected mid-transfer"
+                    + (e.map { " (\($0.localizedDescription))" } ?? "") + " -- try flashing again."
             }
         }
     }
@@ -232,6 +235,29 @@ extension DfuClient: CBCentralManagerDelegate, CBPeripheralDelegate {
     nonisolated func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         Task { @MainActor in
             if let c = connectContinuation { connectContinuation = nil; c.resume(throwing: error ?? DfuError.noPeripheral) }
+        }
+    }
+
+    // Without this, a mid-transfer disconnect (link drop, bootloader reset,
+    // a step it rejected hard enough to hang up) left whichever continuation
+    // was outstanding -- connect/service discovery/notify/write-ready --
+    // suspended forever: run() never returned or threw, so the UI's status
+    // text and progress bar just froze with no error, and nothing ever
+    // reached the call site's `defer { model.dfuInProgress = false }`. That
+    // stuck state is also what made the device look unreachable afterwards:
+    // the only scan that can find a bootloader-mode peripheral again is the
+    // one at the top of run(), and a hung Task never gets back there to retry.
+    nonisolated func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        Task { @MainActor in
+            self.peripheral = nil
+            self.controlPoint = nil
+            self.packetChar = nil
+            let err = DfuError.disconnected(error)
+            if let c = connectContinuation { connectContinuation = nil; c.resume(throwing: err) }
+            if let c = serviceContinuation { serviceContinuation = nil; c.resume(throwing: err) }
+            if let c = notifyContinuation { notifyContinuation = nil; c.resume(throwing: err) }
+            if let c = writeReadyContinuation { writeReadyContinuation = nil; c.resume() }
+            status = err.errorDescription ?? "Disconnected"
         }
     }
 

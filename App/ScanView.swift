@@ -26,7 +26,13 @@ struct ScanView: View {
                                 // page.enumCards.length > 1 ? c.uid : "" choice,
                                 // which lets the single-tag case trust an ACK alone.
                                 let target = lastTags.count > 1 ? tag.uid : nil
-                                let gen = try await model.client.identifyMagicGen(targetUid: target)
+                                // sak/atqa only matter when target != nil (they're
+                                // what identifyMagicGen locks the UID-select to for
+                                // its gen3/gen4 auto-select probes, so a different
+                                // magic card elsewhere in a multi-tag field can't
+                                // get attributed to *this* tag's UID) -- harmless
+                                // to always pass them.
+                                let gen = try await model.client.identifyMagicGen(targetUid: target, sak: tag.sak, atqa: tag.atqa)
                                 magicGenStatus = gen.map { "\(tag.uid.hex): \($0.rawValue)" } ?? "\(tag.uid.hex): not a recognized magic card"
                             }
                         }

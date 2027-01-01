@@ -9,6 +9,15 @@ struct FirmwareUpdateView: View {
     @State private var bootloaderVersion: UInt32?
     @State private var appVersion: UInt32?
     @State private var error: String?
+    // Tracks whether a flash attempt has actually been launched, so the
+    // onDisappear safety net below can't fire mid-flight. `dfu.progress`
+    // stays exactly 0 for the whole init-packet phase (progress is only
+    // updated once the firmware *data* object starts sending -- see
+    // DfuClient.sendObject), so "progress == 0" was a false signal for
+    // "nothing started": if the transfer stalled or a disconnect was still
+    // being surfaced during that phase and the user backed out, it looked
+    // identical to never having started one at all.
+    @State private var flashStarted = false
 
     var body: some View {
         Form {
@@ -51,13 +60,22 @@ struct FirmwareUpdateView: View {
         .onDisappear {
             // Safety net for "entered the bootloader, then backed out
             // without ever picking a package": don't leave the app
-            // permanently believing a DFU flash is in flight.
-            if dfu.progress == 0 { model.dfuInProgress = false }
+            // permanently believing a DFU flash is in flight. Gated on
+            // flashStarted rather than dfu.progress == 0 -- once a flash
+            // attempt is actually running, only its own completion (success
+            // or a thrown error, both below) may clear dfuInProgress. Letting
+            // this heuristic clear it mid-flight -- while the device may
+            // still be sitting disconnected in the bootloader -- is what
+            // previously kicked the whole connected-or-dfuInProgress view
+            // back to its root the moment the user backed out of a stalled
+            // update, rather than leaving them able to return here and retry.
+            if !flashStarted { model.dfuInProgress = false }
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.zip]) { result in
             switch result {
             case .success(let url):
                 error = nil
+                flashStarted = true
                 Task {
                     let accessed = url.startAccessingSecurityScopedResource()
                     defer { if accessed { url.stopAccessingSecurityScopedResource() } }
