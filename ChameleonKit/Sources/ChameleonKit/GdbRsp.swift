@@ -58,8 +58,19 @@ public final class GdbRspSession: ObservableObject {
     /// Puts the device into the GDB gateway standalone mode (host opt-in
     /// required: the gateway can program flash) and switches this session's
     /// link to raw RSP framing.
+    ///
+    /// Two device commands, not one -- matches Sailfish's gdbArm()/
+    /// standaloneTrigger() exactly. STANDALONE_SET_MODE only *selects* which
+    /// mode is configured; the mode's on_enter() (gdb_rsp_enter(), which sets
+    /// the m_active flag gdb_rsp_active() gates RX routing on) only runs on a
+    /// separate STANDALONE_TRIGGER. Without it the device never actually
+    /// switches its link to RSP -- it keeps parsing our raw GDB bytes as
+    /// (garbage) framed CLI and silently drops them, which looks from here
+    /// like "armed" (SET_MODE itself acked success) but gets no reply to
+    /// anything, ever.
     public func arm() async throws {
         _ = try await client.standaloneSetMode(.gdbGateway, hostOptedIn: true)
+        try await client.standaloneTrigger()
         rxBuf.removeAll()
         client.setRawReceiver { [weak self] in self?.feed($0) }
         armed = true
