@@ -197,6 +197,13 @@ final class DfuClient: NSObject, ObservableObject {
         while !pendingChunks.isEmpty {
             if p.canSendWriteWithoutResponse {
                 p.writeValue(pendingChunks.removeFirst(), for: pk, type: .withoutResponse)
+                // The CLI (chameleon_dfu.py's BleTransport) paces every write-without-
+                // response with a 5ms sleep -- canSendWriteWithoutResponse only reflects
+                // CoreBluetooth's local queue, not whether the bootloader's SoftDevice has
+                // actually drained the previous packet over the air. Writing flat-out can
+                // outrun that and drop the link entirely (a raw disconnect, not a checksum
+                // error) within the first second or two of the data phase.
+                try? await Task.sleep(nanoseconds: 5_000_000)
             } else {
                 await withCheckedContinuation { c in writeReadyContinuation = c }
             }
@@ -220,16 +227,29 @@ final class DfuClient: NSObject, ObservableObject {
     }
 
     /// type: 0x01 = command (init packet), 0x02 = data (firmware chunk-object)
+    ///
+    /// CALC_CHECKSUM's offset/CRC are cumulative over every object sent so far
+    /// in *this* call -- not reset per object -- confirmed against both
+    /// reference clients: the CLI's SecureDFU._stream() threads `crc` through
+    /// `zlib.crc32(part, crc)` across the whole `offsets` loop inside one
+    /// flash_object() call, and Sailfish's transferObject() does the same via
+    /// its `running` accumulator, only resetting between the init-packet and
+    /// firmware phases (each its own sendObject()/flash_object() call). The
+    /// previous version recomputed crc32(chunk) fresh per object, which only
+    /// happened to match on a single-object transfer (the init packet, almost
+    /// always under one max_size chunk) and mismatched from the second
+    /// firmware object onward -- every multi-object firmware image, every time.
     private func sendObject(type: UInt8, data: Data, cp: CBCharacteristic, pk: CBCharacteristic) async throws {
         // Select, to learn the object's max size (how the bootloader wants it chunked)
         writeCP([0x06, type])
         let sel = try await awaitResponse()
         let maxSize = sel.count >= 7 ? UInt32(sel[3]) | (UInt32(sel[4]) << 8) | (UInt32(sel[5]) << 16) | (UInt32(sel[6]) << 24) : UInt32(data.count)
         var sent = 0
+        var crc: UInt32 = 0
         while sent < data.count {
             let n = min(Int(maxSize), data.count - sent)
             let chunk = data.subdata(in: sent..<(sent + n))
-            try await sendOneObject(type: type, chunk: chunk, cp: cp, pk: pk)
+            crc = try await sendOneObject(type: type, chunk: chunk, baseOffset: sent, baseCrc: crc, cp: cp, pk: pk)
             sent += n
             if type == 0x02 { progress = min(0.99, Double(sent) / Double(max(data.count, 1))) }
         }
@@ -238,13 +258,15 @@ final class DfuClient: NSObject, ObservableObject {
     // After a CRC failure, let the bootloader settle before resending the
     // object: an immediate resend can be answered with INVALID_OBJECT over
     // BLE (a known bootloader quirk, not specific to this fork --
-    // taichunmin/chameleon-ultra.js#298). Matches Sailfish's NordicDfuBle,
-    // which retries up to 3 times and shrinks to 20-byte packets as a last
-    // resort -- without this, a single dropped packet or CRC mismatch
-    // anywhere in the transfer aborted the whole flash.
+    // taichunmin/chameleon-ultra.js#298). Matches Sailfish's NordicDfuBle and
+    // the CLI's SecureDFU, which both retry (3 and 10 times respectively);
+    // Sailfish also shrinks to 20-byte packets as a last resort. Without
+    // this, a single dropped packet or CRC mismatch anywhere in the transfer
+    // aborted the whole flash.
     private static let resendDelayNanos: UInt64 = 300_000_000
 
-    private func sendOneObject(type: UInt8, chunk: Data, cp: CBCharacteristic, pk: CBCharacteristic) async throws {
+    private func sendOneObject(type: UInt8, chunk: Data, baseOffset: Int, baseCrc: UInt32,
+                                cp: CBCharacteristic, pk: CBCharacteristic) async throws -> UInt32 {
         var lastError: Error = DfuError.writeFailed
         for attempt in 0..<3 {
             if attempt > 0 {
@@ -253,10 +275,15 @@ final class DfuClient: NSObject, ObservableObject {
                     pktMtu = 20
                     status = "Resend — dropping to 20-byte packets"
                 }
+                // Resync, matching the CLI: re-SELECT before retrying so the
+                // bootloader's reported offset/CRC is re-confirmed rather than
+                // assumed, since CREATE below discards whatever it has of the
+                // object this attempt is about to replace.
+                writeCP([0x06, type])
+                _ = try? await awaitResponse()
             }
             do {
-                try await sendOneObjectAttempt(type: type, chunk: chunk, cp: cp, pk: pk)
-                return
+                return try await sendOneObjectAttempt(type: type, chunk: chunk, baseOffset: baseOffset, baseCrc: baseCrc, cp: cp, pk: pk)
             } catch {
                 lastError = error
             }
@@ -264,7 +291,8 @@ final class DfuClient: NSObject, ObservableObject {
         throw lastError
     }
 
-    private func sendOneObjectAttempt(type: UInt8, chunk: Data, cp: CBCharacteristic, pk: CBCharacteristic) async throws {
+    private func sendOneObjectAttempt(type: UInt8, chunk: Data, baseOffset: Int, baseCrc: UInt32,
+                                       cp: CBCharacteristic, pk: CBCharacteristic) async throws -> UInt32 {
         var size = UInt32(chunk.count)
         writeCP([0x01, type] + withUnsafeBytes(of: &size) { Array($0) }) // create, little-endian size
         _ = try await awaitResponse()
@@ -284,27 +312,35 @@ final class DfuClient: NSObject, ObservableObject {
         writeCP([0x03]) // calculate checksum
         let csum = try await awaitResponse()
         guard csum.count >= 11 else { throw DfuError.badResponse(0xFE, nil) }
+        let gotOffset = UInt32(csum[3]) | (UInt32(csum[4]) << 8) | (UInt32(csum[5]) << 16) | (UInt32(csum[6]) << 24)
         let gotCrc = UInt32(csum[7]) | (UInt32(csum[8]) << 8) | (UInt32(csum[9]) << 16) | (UInt32(csum[10]) << 24)
-        let wantCrc = crc32(chunk)
+        let wantOffset = UInt32(baseOffset + chunk.count)
+        let wantCrc = crc32(chunk, continuing: baseCrc)
+        guard gotOffset == wantOffset else { throw DfuError.badResponse(0xFE, nil) }
         guard gotCrc == wantCrc else { throw DfuError.badResponse(0xFD, nil) }
 
         writeCP([0x04]) // execute
         _ = try await awaitResponse()
+        return wantCrc
     }
 
     private func sendFirmware(_ firmware: Data, cp: CBCharacteristic, pk: CBCharacteristic) async throws {
         try await sendObject(type: 0x02, data: firmware, cp: cp, pk: pk)
     }
 
-    private func crc32(_ data: Data) -> UInt32 {
-        var crc: UInt32 = 0xFFFFFFFF
+    /// Standard CRC-32 (zlib/PKZIP), continuable like Python's `zlib.crc32(data,
+    /// crc)`: pass the previous call's return value as `continuing` to extend
+    /// the same running CRC over more data. `continuing: 0` (the default) is
+    /// equivalent to no previous data, matching zlib's own `crc32(data, 0)`.
+    private func crc32(_ data: Data, continuing previous: UInt32 = 0) -> UInt32 {
+        var crc: UInt32 = ~previous
         for b in data {
             crc ^= UInt32(b)
             for _ in 0..<8 {
                 crc = (crc & 1 != 0) ? (crc >> 1) ^ 0xEDB88320 : crc >> 1
             }
         }
-        return crc ^ 0xFFFFFFFF
+        return ~crc
     }
 }
 
