@@ -31,6 +31,7 @@ struct GdbGatewayView: View {
     @State private var registers: [UInt32] = []
     @State private var memDump = ""
     @State private var busy = false
+    @State private var showRebootConfirm = false
 
     var body: some View {
         Form {
@@ -45,25 +46,33 @@ struct GdbGatewayView: View {
                 } else {
                     Label("Armed — link is GDB RSP", systemImage: "ladybug.fill")
                         .foregroundStyle(Phreak.violet)
-                    if session.disarming {
-                        Label("Disarming — confirming the device actually left the gateway…", systemImage: "hourglass")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
+                    // `monitor disarm`'s deferred exit is not reliable on current
+                    // firmware (confirmed on hardware: LEDs stayed on the gateway's
+                    // armed color after a successful disarm reply). `monitor reset`
+                    // reboots the device outright, which is unconditional and
+                    // doesn't depend on that same deferred path, so it's the one
+                    // that actually works -- matches Sailfish's own disclaimer on
+                    // this exact command ("This firmware has no 'monitor disarm'.
+                    // Disarm with the device button, or reboot from the pull-down
+                    // menu.") and its separate, dedicated "Reboot device" menu item.
+                    Text("If 'monitor disarm' doesn't actually leave the gateway (check the LEDs), use Reboot Device instead.")
+                        .font(.footnote).foregroundStyle(.secondary)
                     HStack {
-                        // monitor()/confirmLeft() keep `armed` true until the device
-                        // actually answers a plain CLI command again -- do_monitor("disarm")
-                        // flushes buffered flash writes before it even flags the mode
-                        // exit, which has no fixed bound, so calling leaveLocally() here
-                        // would just race ahead of reality on any session that wrote memory.
                         Button("monitor disarm") { run { _ = try await session.monitor("disarm") } }
-                            .disabled(busy || session.disarming)
                         Spacer()
-                        // Deliberately left enabled even while disarming: this is the
-                        // escape hatch if confirmLeft()'s probing gives up (device
-                        // dropped the link, rebooted, etc.) without ever confirming.
                         Button("Force local disconnect") { session.leaveLocally() }.foregroundStyle(Phreak.red)
                     }
                     .disabled(busy)
+                    Button(role: .destructive) {
+                        showRebootConfirm = true
+                    } label: {
+                        Label("Reboot Device", systemImage: "arrow.clockwise.circle")
+                    }
+                    .disabled(busy)
+                    .confirmationDialog("Reboot the device? This drops the connection.",
+                                        isPresented: $showRebootConfirm, titleVisibility: .visible) {
+                        Button("Reboot", role: .destructive) { run { _ = try await session.monitor("reset") } }
+                    }
                 }
             } header: { SectionLabel("Gateway", "ladybug", Phreak.violet) }
 
@@ -121,7 +130,15 @@ struct GdbGatewayView: View {
                     }
                     .disabled(busy)
                 }
+            }
 
+            // Outside the `session.armed` gate deliberately: the log is what
+            // shows whether a disarm/reset attempt actually got a reply, and
+            // it needs to stay visible after disconnecting to go check the
+            // device's LEDs, or after armed flips false for any other reason
+            // -- hiding it right when you need it to see what happened was
+            // the actual bug behind "I can't see the console".
+            if !session.log.isEmpty {
                 Section("Console") {
                     ForEach(Array(session.log.suffix(100).enumerated()), id: \.offset) { _, line in
                         Text(line).font(.caption.monospaced()).foregroundStyle(line.hasPrefix("->") ? Phreak.cyan : .primary)

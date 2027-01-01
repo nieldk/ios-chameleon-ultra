@@ -105,14 +105,15 @@ final class AppModel: ObservableObject {
         connected = false
         slots = []
         info = DeviceInfo()
-        // A real disconnect ends any GDB gateway state with it (there's no
-        // device left to disarm) -- matches Sailfish's connectedChanged
-        // handler: `if (!m_connected) { m_gdb->setActive(false); ... }`.
-        // Without this, reconnecting leaves gdbSession still reporting
-        // `armed`, and every ordinary command keeps throwing
-        // .gatewayOwnsLink (Client.detach() already clears its own
-        // rawModeActive, but the session's published `armed` needs the
-        // same reset so the UI and Client agree).
+        // Matches Sailfish's connectedChanged handler exactly:
+        // `if (!m_connected) { m_gdb->setActive(false); m_gdbArmStep = 0; }`.
+        // Whether the device itself is still armed after this disconnect is
+        // a separate question this can't answer (and pressing "Arm Gateway"
+        // again is always a safe way to resync either way -- re-triggering
+        // an already-armed gateway is a harmless no-op on the firmware side).
+        // The session's log is untouched by leaveLocally(), so it stays
+        // visible on reconnect regardless (GdbGatewayView no longer gates
+        // the Console section on `armed`).
         if gdbSession.armed { gdbSession.leaveLocally() }
     }
 

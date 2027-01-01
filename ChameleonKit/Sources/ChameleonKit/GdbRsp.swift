@@ -88,76 +88,46 @@ public final class GdbRspSession: ObservableObject {
 
     // MARK: - High-level operations (all confirmed against gdb_rsp.c's dispatch())
 
-    /// Set while we've sent `disarm`/`reset` and are waiting to confirm the
-    /// device actually left the gateway (see `confirmLeft()`). The view can
-    /// show this instead of silently looking identical to the armed state.
-    @Published public private(set) var disarming = false
-
     /// `qRcmd` -- runs a `monitor <command>` and returns its decoded text
     /// reply (e.g. "help", "info", "unlock-app", "lock", "disarm", "reset").
     ///
-    /// `disarm`/`reset` are special: do_monitor() in gdb_rsp.c sends this
-    /// reply *before* actually leaving the gateway. Worse, for `disarm` it
-    /// calls `fl_flush(true)` -- committing any buffered Write Memory `M`
-    /// command this session made -- *before* even calling
-    /// app_standalone_request_disarm(), and that flush runs synchronously on
-    /// the firmware's single superloop with no fixed bound (the same class
-    /// of issue its own comment calls out for relay's on_exit: "can take
-    /// seconds on flash GC"). A session that never wrote memory has nothing
-    /// to flush and disarms near-instantly; one that did can legitimately
-    /// take much longer. A fixed delay here is a guess that's sometimes
-    /// wrong, so instead of asserting success on a timer (Sailfish's
-    /// GdbClient::monitor() uses a fixed 400ms QTimer::singleShot, which is
-    /// usually fine for the common no-flash-write case but isn't a real
-    /// confirmation), `confirmLeft()` restores CLI framing immediately (no
-    /// more RSP traffic is expected once we have this reply) and polls with
-    /// a cheap real framed command until the device actually answers one.
+    /// `disarm`/`reset` are special, and this matches Sailfish's
+    /// GdbClient::monitor() exactly -- wire mechanism and all: both just send
+    /// `qRcmd,<hex>` and, on a non-empty reply, schedule `leaveLocally()`
+    /// after a fixed 400ms (`QTimer::singleShot(400, ...)` there). Sailfish's
+    /// own disarm handling carries a built-in admission that this isn't
+    /// fully trustworthy -- its empty-reply branch for `disarm` specifically
+    /// says "This firmware has no 'monitor disarm'. Disarm with the device
+    /// button, or reboot from the pull-down menu." Hardware testing here
+    /// bore that out further: `monitor disarm`'s deferred exit
+    /// (do_monitor() -> app_standalone_request_disarm() -> consumed on the
+    /// next app_standalone_tick() -> transition_disarm()) did not actually
+    /// leave the gateway on this firmware build (LEDs stayed on the
+    /// gateway's armed color; only a reboot -- which resets standalone state
+    /// unconditionally in app_standalone_init() -- actually cleared it).
+    /// `monitor reset` reboots the device outright (delayed_reset()), which
+    /// is unconditional and doesn't depend on that deferred-tick path at
+    /// all, so it's the reliable one; see GdbGatewayView's "Reboot Device"
+    /// button. `disarm` is kept here since it's a legitimate thing to try
+    /// (and matches the reference client), but nothing on either client can
+    /// make a firmware-side transition happen if the firmware isn't running
+    /// it -- no amount of client-side confirmation or retrying fixes that,
+    /// so this doesn't attempt any.
     @discardableResult
     public func monitor(_ command: String) async throws -> String {
         let cmd = command.trimmingCharacters(in: .whitespacesAndNewlines)
         let hex = Data(cmd.utf8).map { String(format: "%02x", $0) }.joined()
         let reply = try await exchange(Data(("qRcmd," + hex).utf8))
         guard !reply.isEmpty else { throw GdbRspError.deviceRefused }
-        if cmd == "disarm" {
-            disarming = true
-            Task { [weak self] in await self?.confirmLeft() }
-        } else if cmd == "reset" {
-            // Reboots the device outright (delayed_reset()) -- the whole BLE
-            // link drops with it, so there's nothing to confirm over this
-            // link; AppModel's disconnect handling (dropped()) already resets
-            // this session's state cleanly once that happens.
-            leaveLocally()
+        if cmd == "disarm" || cmd == "reset" {
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                self?.leaveLocally()
+            }
         }
         if reply == Data("OK".utf8) { return "OK" }
         guard let text = Self.hexDecodeASCII(reply) else { throw GdbRspError.malformed }
         return text
-    }
-
-    /// Restores CLI framing and polls with a cheap, harmless framed command
-    /// (`getDeviceMode`) until the device actually answers one, confirming
-    /// it has really left the gateway before this side declares `armed =
-    /// false`. Each probe gets its own short timeout rather than the usual
-    /// 5s, so a still-mid-flush device doesn't make every attempt feel
-    /// like a hang; the overall retry budget (roughly 15s) comfortably
-    /// covers flash GC on this hardware without leaving the UI stuck
-    /// showing "armed" forever if the device is genuinely gone (BLE drop,
-    /// reboot) -- that case surfaces as Client's own `.notConnected`/
-    /// `.timeout` the next time anything tries to use it.
-    private func confirmLeft() async {
-        client.setRawReceiver(nil)
-        for attempt in 0..<30 {
-            do {
-                _ = try await client.send(.getDeviceMode, timeout: 0.5, ok: [Status.success])
-                armed = false
-                disarming = false
-                note("link restored to CLI framing" + (attempt > 0 ? " (confirmed after \(attempt + 1) probes -- device was still finishing a flash commit)" : ""))
-                return
-            } catch {
-                try? await Task.sleep(nanoseconds: 300_000_000)
-            }
-        }
-        disarming = false
-        note("device never answered a plain CLI command after disarm -- it may have dropped the link; reconnect if other screens stay stuck")
     }
 
     /// `m addr,length` -- reads up to the gateway's negotiated packet size in
