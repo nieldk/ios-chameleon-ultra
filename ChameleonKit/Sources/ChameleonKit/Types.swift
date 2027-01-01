@@ -8,7 +8,7 @@ public enum Cmd: UInt16 {
     case getDeviceChipID = 1011, getGitVersion = 1017, getActiveSlot = 1018
     case getSlotInfo = 1019, getEnabledSlots = 1023, getBatteryInfo = 1025
     case getDeviceModel = 1033, getDeviceCapabilities = 1035, getAllSlotNicks = 1038
-    case hf14aScan = 2000
+    case hf14aScan = 2000, hf14aEnum = 2028
     case em410xScan = 3000, hidProxScan = 3002, vikingScan = 3004
     case em410xSetEmuID = 5000, em410xGetEmuID = 5001
 

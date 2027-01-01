@@ -109,6 +109,9 @@ public extension Client {
         return b != 0
     }
 
+    /// Single-tag scan (firmware cmd_processor_hf14a_scan / pcd_14a_reader_scan_auto)
+    /// -- gives up the moment more than one tag answers a collision. Field
+    /// order: uidlen | uid | atqa(2) | sak | atslen | ats.
     func scanHF14A() async throws -> [HF14ATag] {
         try await setReaderMode(true)
         let d = [UInt8](try await send(.hf14aScan, ok: [Status.hfOK]).data)
@@ -123,6 +126,50 @@ public extension Client {
             tags.append(HF14ATag(uid: Data(d[(i + 1)..<a]), atqa: Data(d[a..<(a + 2)]),
                                  sak: d[a + 2], ats: Data(d[(a + 4)..<(a + 4 + atsLen)])))
             i = a + 4 + atsLen
+        }
+        return tags
+    }
+
+    /// Multi-tag ISO14443-A anticollision enumeration (firmware
+    /// cmd_processor_hf14a_enum / pcd_14a_reader_enum_tags, HF14A_ENUM =
+    /// 2028) -- resolves bit-level UID collisions instead of giving up like
+    /// hf14aScan does, up to HF14A_ENUM_MAXTAGS (8). This is a genuinely
+    /// different firmware command from hf14aScan, not a repeated single
+    /// scan -- matches Sailfish's "Enum Tags" (ble.hf14aEnum(true)).
+    ///
+    /// wantInfo requests each tag's own ATQA/ATS too (an extra isolating
+    /// select/HLTA/WUPA dance per tag server-side) -- without it every
+    /// card's atqa comes back 00 00 and ats empty.
+    ///
+    /// payload: count(1) flags(1) [uidlen(1) uid(uidlen) sak(1) atqa(2)
+    /// atslen(1) ats(atslen)] * count -- NOTE the field order here (sak
+    /// BEFORE atqa) is the reverse of hf14aScan's (uid|atqa|sak|ats) --
+    /// confirmed against both chameleonble.cpp's HF14A_ENUM decode (which
+    /// calls this out explicitly: "don't merge these cases") and
+    /// cmd_processor_hf14a_enum's payload-building loop in app_cmd.c.
+    func hf14aEnum(wantInfo: Bool) async throws -> [HF14ATag] {
+        try await setReaderMode(true)
+        let d = [UInt8](try await send(.hf14aEnum, Data([wantInfo ? 1 : 0]), ok: [Status.hfOK]).data)
+        guard d.count >= 2 else { throw ClientError.badReply }
+        let count = Int(d[0])
+        // d[1] is the flags byte (HF14A_ENUM_TRUNCATED / _UNSTABLE) -- Sailfish's
+        // own onHf14aEnumResult ignores it too, so it's read past but not surfaced.
+        var tags: [HF14ATag] = []
+        var i = 2
+        for _ in 0..<count {
+            guard i + 1 <= d.count else { throw ClientError.badReply }
+            let n = Int(d[i])
+            guard i + 1 + n + 3 <= d.count else { throw ClientError.badReply }
+            let uid = Data(d[(i + 1)..<(i + 1 + n)])
+            let sak = d[i + 1 + n]
+            let atqa = Data(d[(i + 2 + n)..<(i + 4 + n)])
+            let atsLenIdx = i + 4 + n
+            guard atsLenIdx < d.count else { throw ClientError.badReply }
+            let atsLen = Int(d[atsLenIdx])
+            guard atsLenIdx + 1 + atsLen <= d.count else { throw ClientError.badReply }
+            let ats = Data(d[(atsLenIdx + 1)..<(atsLenIdx + 1 + atsLen)])
+            tags.append(HF14ATag(uid: uid, atqa: atqa, sak: sak, ats: ats))
+            i = atsLenIdx + 1 + atsLen
         }
         return tags
     }

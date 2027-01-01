@@ -9,6 +9,20 @@ struct ScanView: View {
     @State private var lockStatus = ""
     @State private var magicGenStatus = ""
 
+    // Multi-tag enum (mixed MIFARE Classic / DESFire / EMV fields) -- matches
+    // HfScanPage.qml's "Enum Tags" button: a fresh scan, then for each card
+    // in turn (locking UID-select to it first when more than one tag is in
+    // the field) probe MIFARE support, PRNG class, and magic-gen variant,
+    // unlocking before moving to the next card. Deliberately separate state
+    // from lastTags/lockStatus/magicGenStatus above -- Sailfish keeps these
+    // two flows (plain scan vs. enum-and-probe) independent too.
+    private struct HfEnumInfo: Equatable { var mifare = false; var prng = ""; var magic = "" }
+    @State private var enumCards: [HF14ATag] = []
+    @State private var enumInfo: [HfEnumInfo] = []
+    @State private var enumRunning = false
+    @State private var enumIndex = -1     // -1 = no probe in progress
+    @State private var enumPhase = ""     // "locking" | "support" | "prng" | "magic" | "unlocking"
+
     var body: some View {
         List {
             PhreakHeader(subtitle: "high frequency", tint: Phreak.cyan)
@@ -16,6 +30,43 @@ struct ScanView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
             if !lines.isEmpty { OutputLinesCard(tint: Phreak.cyan, lines: lines) }
+            Section {
+                Button {
+                    runEnum()
+                } label: {
+                    Label("Enum Tags", systemImage: "square.stack.3d.up.badge.a")
+                }
+                .disabled(enumRunning)
+                ForEach(Array(enumCards.enumerated()), id: \.offset) { idx, tag in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Tag \(idx + 1) / \(enumCards.count)").font(.subheadline.weight(.semibold))
+                        Text(tag.uid.hex).font(.system(.body, design: .monospaced))
+                        Text("SAK 0x" + String(format: "%02X", tag.sak) + "  ATQA " + tag.atqa.hex
+                             + (tag.ats.isEmpty ? "" : "  ATS " + tag.ats.hex))
+                            .font(.caption).foregroundStyle(.secondary)
+                        if idx < enumInfo.count {
+                            let info = enumInfo[idx]
+                            let parts = [
+                                info.mifare ? "MIFARE Classic" : nil,
+                                info.prng.isEmpty ? nil : "PRNG: \(info.prng)",
+                                info.magic.isEmpty ? nil : "Magic: \(info.magic)",
+                            ].compactMap { $0 }
+                            if !parts.isEmpty {
+                                Text(parts.joined(separator: "  \u{2022}  "))
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                        if enumIndex == idx {
+                            Text("Probing (\(enumPhase))…").font(.footnote.italic()).foregroundStyle(Phreak.cyan)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            } header: {
+                SectionLabel("Enum (multi-tag)", "square.stack.3d.up.badge.a", Phreak.cyan)
+            } footer: {
+                Text("Scans, then for each tag probes MIFARE support, PRNG class and magic-gen variant -- locking UID-select to each card in turn when more than one tag is in the field.")
+            }
             if !lastTags.isEmpty {
                 Section {
                     ForEach(Array(lastTags.enumerated()), id: \.offset) { _, tag in
@@ -147,5 +198,67 @@ struct ScanView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
+    }
+
+    // Matches HfScanPage.qml's startCardProbe/advanceToNextCard/advanceMagicProbe
+    // + onMf1SupportResult/onMf1PrngResult/onMagicGenDetected/onHf14aLockUidResult
+    // callback chain, collapsed into one straight-line async sequence (safe here
+    // since Client's BLE calls already serialize on the MainActor -- there's no
+    // concurrent-command hazard the QML's event-driven chaining existed to avoid).
+    //
+    // Per card, in order: lock to its UID (only when >1 tag, so scan/raw-mode
+    // tag selection can't drift to a different tag mid-probe) -> mf1DetectSupport
+    // -> mf1DetectPrng (only if MIFARE-supported) -> identifyMagicGen -> unlock
+    // (only when >1 tag). A single card's step failing (e.g. a lock the firmware
+    // rejects) zeroes that card's remaining info and moves on to the next card
+    // rather than aborting the whole enum -- matches the firmware's own per-tag
+    // fault tolerance in cmd_processor_hf14a_enum ("a single tag's steps failing
+    // only zeroes that tag's atqa/ats and moves to the next -- it does not abort
+    // the rest of the batch") and the QML's onHf14aLockUidResult(ok=false) ->
+    // advanceToNextCard() path.
+    private func runEnum() {
+        enumRunning = true
+        enumCards = []
+        enumInfo = []
+        enumIndex = -1
+        enumPhase = ""
+        model.run {
+            defer { enumRunning = false; enumIndex = -1; enumPhase = "" }
+            let tags = try await model.client.hf14aEnum(wantInfo: true)
+            enumCards = tags
+            enumInfo = tags.map { _ in HfEnumInfo() }
+            let multi = tags.count > 1
+            for idx in tags.indices {
+                enumIndex = idx
+                let tag = tags[idx]
+                do {
+                    if multi {
+                        enumPhase = "locking"
+                        try await model.client.hf14aLockUid(uid: tag.uid, sak: tag.sak, atqa: tag.atqa)
+                    }
+                    enumPhase = "support"
+                    let supported = try await model.client.mf1DetectSupport()
+                    enumInfo[idx].mifare = supported
+                    if supported {
+                        enumPhase = "prng"
+                        let p = try await model.client.mf1DetectPrng()
+                        enumInfo[idx].prng = HfAttacksView.prngText(p)
+                    }
+                    enumPhase = "magic"
+                    let gen = try await model.client.identifyMagicGen(
+                        targetUid: multi ? tag.uid : nil, sak: tag.sak, atqa: tag.atqa)
+                    enumInfo[idx].magic = gen?.rawValue ?? ""
+                    if multi {
+                        enumPhase = "unlocking"
+                        try await model.client.hf14aUnlockUid()
+                    }
+                } catch {
+                    // This card's turn failed partway through -- leave whatever
+                    // info it already gathered and move on to the next card
+                    // rather than losing the rest of the batch.
+                    continue
+                }
+            }
+        }
     }
 }
