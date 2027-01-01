@@ -12,7 +12,17 @@ import ChameleonKit
 /// shown here as a console rather than a register/memory grid.
 struct GdbGatewayView: View {
     @EnvironmentObject var model: AppModel
-    @StateObject private var session: GdbRspSession
+    // Owned by AppModel (app-lifetime), not constructed here -- arming must
+    // survive navigating away to another tab. See AppModel.gdbSession's doc
+    // comment: Sailfish's GdbPage explicitly does NOT disarm on navigating
+    // away ("other pages pause until you disarm here, with the button, or by
+    // rebooting the device"); a page-scoped session previously recreated
+    // itself (and silently called leaveLocally() on disappear) every time
+    // this view left the screen, which desynced the app from the device --
+    // the app believed it was back on CLI framing while the device was still
+    // actually armed, with nothing left able to tell it to leave since the
+    // object receiving its replies had been torn down.
+    @ObservedObject var session: GdbRspSession
     @State private var memAddr = "20000000"
     @State private var memLen = "64"
     @State private var writeAddr = ""
@@ -21,12 +31,6 @@ struct GdbGatewayView: View {
     @State private var registers: [UInt32] = []
     @State private var memDump = ""
     @State private var busy = false
-
-    init() {
-        // model isn't available until body renders, so the session is wired
-        // to model.client on first appear below.
-        _session = StateObject(wrappedValue: GdbRspSession(client: Client()))
-    }
 
     var body: some View {
         Form {
@@ -118,8 +122,6 @@ struct GdbGatewayView: View {
         }
         .navigationTitle("GDB Gateway")
         .phreakBackground()
-        .onAppear { session.attach(model.client) }
-        .onDisappear { if session.armed { session.leaveLocally() } }
     }
 
     private func run(_ op: @escaping () async throws -> Void) {

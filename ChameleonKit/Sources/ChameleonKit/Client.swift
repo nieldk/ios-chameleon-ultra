@@ -53,6 +53,14 @@ public final class Client {
         transport?.onReceive = nil
         transport = nil
         parser.reset()
+        // A real disconnect ends any GDB-gateway link state with it -- there's
+        // no device left to own it. Matches Sailfish's connectedChanged
+        // handler (`if (!m_connected) m_gdb->setActive(false)`). Without this,
+        // a disconnect/reconnect while armed would leave rawModeActive stuck
+        // true forever (nothing else clears it), so send()/sendNoReply() would
+        // keep throwing .gatewayOwnsLink on a fresh connection that was never
+        // actually in GDB mode.
+        rawModeActive = false
         finish(.failure(ClientError.notConnected))
     }
 

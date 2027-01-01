@@ -7,6 +7,15 @@ final class AppModel: ObservableObject {
     let ble = BLETransport()
     private var demo: DemoTransport?
     lazy var pebbleBridge = PebbleBridge(model: self)
+    /// App-lifetime, not page-scoped -- matches Sailfish's ChameleonBle, which
+    /// owns a single GdbClient for the whole app session rather than one tied
+    /// to GdbPage's lifetime. GdbGatewayView must be given this instance (not
+    /// construct its own) so arming survives navigating to another tab: the
+    /// device stays armed ("other pages pause until you disarm here, with the
+    /// button, or by rebooting the device" -- GdbPage.qml's own help text)
+    /// until the user actually disarms it, not until the view happens to
+    /// disappear.
+    lazy var gdbSession = GdbRspSession(client: client)
 
     @Published var connected = false
     @Published var name = ""
@@ -96,6 +105,15 @@ final class AppModel: ObservableObject {
         connected = false
         slots = []
         info = DeviceInfo()
+        // A real disconnect ends any GDB gateway state with it (there's no
+        // device left to disarm) -- matches Sailfish's connectedChanged
+        // handler: `if (!m_connected) { m_gdb->setActive(false); ... }`.
+        // Without this, reconnecting leaves gdbSession still reporting
+        // `armed`, and every ordinary command keeps throwing
+        // .gatewayOwnsLink (Client.detach() already clears its own
+        // rawModeActive, but the session's published `armed` needs the
+        // same reset so the UI and Client agree).
+        if gdbSession.armed { gdbSession.leaveLocally() }
     }
 
     func refresh() async throws {
