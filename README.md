@@ -2,6 +2,9 @@
 
 SwiftUI port of harbour-chameleon-ultra. BLE only.
 
+<img src="docs/screenshots/device.png" alt="Device screen showing firmware/git version, chip ID, battery, and the Settings/Firmware Update/Pebble Bridge/Debug Log tool grid" width="300">
+
+
 ## Build
 Push to GitHub. The `ipa` workflow runs the tests and uploads `ChameleonUltra-unsigned.ipa`.
 Sign and install it with AltStore or Sideloadly.
