@@ -45,13 +45,22 @@ struct GdbGatewayView: View {
                 } else {
                     Label("Armed — link is GDB RSP", systemImage: "ladybug.fill")
                         .foregroundStyle(Phreak.violet)
+                    if session.disarming {
+                        Label("Disarming — confirming the device actually left the gateway…", systemImage: "hourglass")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     HStack {
-                        // monitor() itself defers the local CLI-framing switch ~400ms,
-                        // matching the firmware's own deferred on_exit (gdb_rsp_leave) --
-                        // calling leaveLocally() right here would race ahead of the
-                        // device actually leaving the gateway.
+                        // monitor()/confirmLeft() keep `armed` true until the device
+                        // actually answers a plain CLI command again -- do_monitor("disarm")
+                        // flushes buffered flash writes before it even flags the mode
+                        // exit, which has no fixed bound, so calling leaveLocally() here
+                        // would just race ahead of reality on any session that wrote memory.
                         Button("monitor disarm") { run { _ = try await session.monitor("disarm") } }
+                            .disabled(busy || session.disarming)
                         Spacer()
+                        // Deliberately left enabled even while disarming: this is the
+                        // escape hatch if confirmLeft()'s probing gives up (device
+                        // dropped the link, rebooted, etc.) without ever confirming.
                         Button("Force local disconnect") { session.leaveLocally() }.foregroundStyle(Phreak.red)
                     }
                     .disabled(busy)
