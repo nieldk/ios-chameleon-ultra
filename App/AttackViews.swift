@@ -96,7 +96,6 @@ struct Hf14ARawView: View {
     @State private var bitlenText = ""
     @State private var opts = Client.Raw14AOptions()
     @State private var output = ""
-    @State private var lfSamples: [UInt8] = []
 
     var body: some View {
         Form {
@@ -128,16 +127,6 @@ struct Hf14ARawView: View {
                 PrimaryActionButton(title: "Sniff HF14A for 5s", systemImage: "waveform", tint: Phreak.cyan) {
                     model.run { output = try await model.client.hf14aSniff(timeoutMs: 5000).hex }
                 }
-                PrimaryActionButton(title: "Sniff LF for 2s", systemImage: "waveform", tint: Phreak.amber) {
-                    model.run {
-                        let d = try await model.client.lfSniff(timeoutMs: 2000)
-                        output = d.hex
-                        lfSamples = [UInt8](d)
-                    }
-                }
-            }
-            if !lfSamples.isEmpty {
-                Section("LF Waveform") { LfWaveformSection(samples: lfSamples) }
             }
             if !output.isEmpty { OutputCard(tint: Phreak.cyan, text: output) }
         }

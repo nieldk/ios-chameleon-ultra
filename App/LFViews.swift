@@ -6,6 +6,8 @@ struct LFView: View {
     @State private var result = ""
     @State private var searching = false
     @State private var adcResult = ""
+    @State private var lfSamples: [UInt8] = []
+    @State private var sniffResult = ""
 
     var body: some View {
         List {
@@ -27,6 +29,21 @@ struct LFView: View {
                 NavigationLink { Hitag2View() } label: { Label("Hitag2", systemImage: "lock.rectangle") }
                 NavigationLink { EM4x05View() } label: { Label("EM4x05 / 4x69", systemImage: "cpu") }
             } header: { SectionLabel("Chips", "memorychip", Phreak.violet) }
+            Section {
+                PrimaryActionButton(title: "Start Sniff", systemImage: "waveform", tint: Phreak.amber) {
+                    model.run {
+                        let d = try await model.client.lfSniff(timeoutMs: 2000)
+                        sniffResult = d.hex
+                        lfSamples = [UInt8](d)
+                    }
+                }
+                if !sniffResult.isEmpty { OutputCard(tint: Phreak.amber, text: sniffResult) }
+                if !lfSamples.isEmpty { LfWaveformSection(samples: lfSamples) }
+            } header: {
+                SectionLabel("LF Sniff", "waveform.path.ecg", Phreak.amber)
+            } footer: {
+                Text("Captures the raw amplitude on the LF coil for 2s -- for an unknown or undecoded card, not a specific protocol read.")
+            }
             Section {
                 PrimaryActionButton(title: "ADC Raw Read", systemImage: "waveform", tint: Phreak.violet) {
                     model.run {
