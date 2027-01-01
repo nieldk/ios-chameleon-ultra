@@ -260,6 +260,14 @@ extension Client {
     }
 
     public func lfSniff(timeoutMs: Int = 2000, passive: Bool = false) async throws -> Data {
+        // DATA_CMD_LF_SNIFF is registered with before_reader_run (app_cmd.c),
+        // which only checks the device mode -- it does NOT switch it, and
+        // rejects with STATUS_DEVICE_MODE_ERROR if we're not already in
+        // reader mode. The CLI's `lf sniff` (cli_lf.py's LFSniff) gets this
+        // for free from ReaderRequiredUnit.before_exec, unconditionally
+        // (even for --passive); matched here explicitly since this client
+        // has no such shared pre-hook.
+        try await setReaderMode(true)
         let ms = UInt16(max(1, min(10000, timeoutMs)))
         let r = try await send(.lfSniff, Data(be16(ms)) + Data([passive ? 1 : 0]), timeout: Double(ms) / 1000 + 2, ok: [Status.lfOK])
         return r.data
