@@ -6,7 +6,7 @@ import ChameleonKit
 struct HfAttacksView: View {
     @EnvironmentObject var model: AppModel
     @State private var blockHex = "04"
-    @State private var keyHex = "FFFFFFFFFF"
+    @State private var keyHex = "FFFFFFFFFFFF"
     @State private var keyType: MfcKeyType = .a
     @State private var output = ""
     @State private var prng: String?
