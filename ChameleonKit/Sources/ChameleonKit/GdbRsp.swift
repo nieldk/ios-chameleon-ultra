@@ -130,14 +130,50 @@ public final class GdbRspSession: ObservableObject {
         return text
     }
 
-    /// `m addr,length` -- reads up to the gateway's negotiated packet size in
-    /// one round trip (firmware caps a single reply so it fits PacketSize).
+    /// `m addr,length` -- a single round trip. do_mem_read() in gdb_rsp.c
+    /// clamps the reply to GDB_MEM_READ_MAX (PacketSize/2) regardless of what
+    /// was asked for, so this silently returns fewer bytes than requested
+    /// for anything over that -- use `readRange()` for longer reads.
     public func readMemory(addr: UInt32, length: Int) async throws -> Data {
         let req = String(format: "m%x,%x", addr, length)
         let reply = try await exchange(Data(req.utf8))
         if reply.first == UInt8(ascii: "E") { throw GdbRspError.deviceRefused }
         guard let data = Self.hexDecodeBytes(reply) else { throw GdbRspError.malformed }
         return data
+    }
+
+    /// GDB_MEM_READ_MAX (gdb_rsp.c): PacketSize/2, PacketSize defaulting to
+    /// CONFIG_GDB_GATEWAY_PKT = 0x200 -- this session doesn't negotiate
+    /// qSupported PacketSize at arm time, so this is the firmware's stock
+    /// default rather than a live value.
+    private static let maxReadChunk = 256
+
+    /// Reads an arbitrary-length range by chunking across `readMemory` calls,
+    /// the way Sailfish's GdbClient::readRange()/readChunk() do -- what
+    /// `readMemory` alone can't do for anything past one PacketSize/2 chunk.
+    /// Used for memory dumps and disassembly, both of which can run well
+    /// past 256 bytes.
+    public func readRange(addr: UInt32, length: Int) async throws -> Data {
+        var out = Data()
+        var offset = 0
+        while offset < length {
+            let n = min(Self.maxReadChunk, length - offset)
+            let chunk = try await readMemory(addr: addr &+ UInt32(offset), length: n)
+            guard chunk.count == n else { throw GdbRspError.malformed }
+            out.append(chunk)
+            offset += n
+        }
+        return out
+    }
+
+    /// Thumb-2 (Cortex-M4F) disassembly of a memory range via the bundled
+    /// Capstone ARM backend (Disassembler.swift/CCapstoneARM) -- matches
+    /// GdbClient::disassemble() (gdbclient.cpp): same 2048-byte cap, same
+    /// Thumb-bit-clear on the address before reading.
+    public func disassemble(addr: UInt32, length: Int) async throws -> [DisasmLine] {
+        let base = addr & ~1
+        let data = try await readRange(addr: base, length: min(length, 2048))
+        return Disassembler.decodeThumb2([UInt8](data), base: base)
     }
 
     /// `M addr,length:XX..` -- writes RAM/flash-mapped memory via the

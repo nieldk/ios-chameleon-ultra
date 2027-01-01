@@ -1,15 +1,16 @@
 import SwiftUI
 import ChameleonKit
 
-/// Ports the Sailfish app's GdbPage, minus two pieces that are genuinely out
-/// of scope for this pass: ARM Thumb-2 disassembly (the Sailfish app bundles
-/// Capstone for that) and hardware breakpoint/watchpoint controls (Z/z --
-/// only meaningful if the firmware was built with CONFIG_GDB_GATEWAY_EXEC,
-/// which can't be confirmed from the host side). Everything else -- arming,
-/// memory read/write, registers, monitor commands, resume, detach -- is a
-/// real GDB Remote Serial Protocol client (ChameleonKit/GdbRsp.swift),
-/// talking the same wire protocol as upstream firmware/utils/gdb_rsp.c,
-/// shown here as a console rather than a register/memory grid.
+/// Ports the Sailfish app's GdbPage, including ARM Thumb-2 disassembly (via
+/// the same bundled Capstone ARM backend, ChameleonKit/CCapstoneARM, reached
+/// through ChameleonKit/Disassembler.swift) and its region-preset picker.
+/// Still out of scope: hardware breakpoint/watchpoint controls (Z/z -- only
+/// meaningful if the firmware was built with CONFIG_GDB_GATEWAY_EXEC, which
+/// can't be confirmed from the host side). Everything else -- arming, memory
+/// read/write, registers, monitor commands, resume, detach -- is a real GDB
+/// Remote Serial Protocol client (ChameleonKit/GdbRsp.swift), talking the
+/// same wire protocol as upstream firmware/utils/gdb_rsp.c, shown here as a
+/// console rather than a register/memory grid.
 struct GdbGatewayView: View {
     @EnvironmentObject var model: AppModel
     // Owned by AppModel (app-lifetime), not constructed here -- arming must
@@ -25,6 +26,8 @@ struct GdbGatewayView: View {
     @ObservedObject var session: GdbRspSession
     @State private var memAddr = "20000000"
     @State private var memLen = "64"
+    @State private var memRegion = "Custom"
+    @State private var disasm: [DisasmLine] = []
     @State private var writeAddr = ""
     @State private var writeHex = ""
     @State private var monitorCmd = "info"
@@ -32,6 +35,22 @@ struct GdbGatewayView: View {
     @State private var memDump = ""
     @State private var busy = false
     @State private var showRebootConfirm = false
+
+    private struct MemoryRegion { let label: String; let addr: String?; let len: Int }
+
+    // Same presets as GdbPage.qml's Region ComboBox (firmware memory map:
+    // utils/gdb_rsp.c's write window plus the nRF52's FICR/UICR and the
+    // Cortex-M vector table/SRAM base). "Custom" leaves address/length alone.
+    private static let memoryRegions: [MemoryRegion] = [
+        MemoryRegion(label: "Custom", addr: nil, len: 0),
+        MemoryRegion(label: "Vector table (0x00000000)", addr: "00000000", len: 256),
+        MemoryRegion(label: "Application (0x00027000)", addr: "00027000", len: 256),
+        MemoryRegion(label: "FDS storage (0x000C7000)", addr: "000C7000", len: 256),
+        MemoryRegion(label: "Bootloader (0x000F3000)", addr: "000F3000", len: 256),
+        MemoryRegion(label: "FICR (0x10000000)", addr: "10000000", len: 256),
+        MemoryRegion(label: "UICR (0x10001000)", addr: "10001000", len: 256),
+        MemoryRegion(label: "RAM (0x20000000)", addr: "20000000", len: 256),
+    ]
 
     var body: some View {
         Form {
@@ -86,18 +105,49 @@ struct GdbGatewayView: View {
                 }
 
                 Section("Read Memory") {
+                    // Same regions GdbPage.qml's preset ComboBox offers, over
+                    // the same default lengths (256 bytes each).
+                    Picker("Region", selection: $memRegion) {
+                        ForEach(Self.memoryRegions, id: \.label) { region in Text(region.label).tag(region.label) }
+                    }
+                    .onChange(of: memRegion) { _, label in
+                        guard let region = Self.memoryRegions.first(where: { $0.label == label }), let addr = region.addr else { return }
+                        memAddr = addr
+                        memLen = String(region.len)
+                    }
                     HStack {
                         TextField("address (hex)", text: $memAddr).autocorrectionDisabled()
                         TextField("length", text: $memLen).keyboardType(.numberPad)
                     }
-                    PrimaryActionButton(title: "Read", systemImage: "doc.text.magnifyingglass", tint: Phreak.cyan, disabled: busy) {
-                        run {
-                            guard let addr = UInt32(memAddr, radix: 16), let len = Int(memLen) else { return }
-                            let d = try await session.readMemory(addr: addr, length: len)
-                            memDump = d.hex
+                    HStack {
+                        Button("Read") {
+                            run {
+                                guard let addr = UInt32(memAddr, radix: 16), let len = Int(memLen), len > 0 else { return }
+                                disasm = []
+                                let d = try await session.readRange(addr: addr, length: len)
+                                memDump = d.hex
+                            }
+                        }
+                        Spacer()
+                        Button("Disasm") {
+                            run {
+                                guard let addr = UInt32(memAddr, radix: 16), let len = Int(memLen), len > 0 else { return }
+                                memDump = ""
+                                disasm = try await session.disassemble(addr: addr, length: len)
+                            }
                         }
                     }
+                    .disabled(busy)
                     if !memDump.isEmpty { Text(memDump).font(.caption.monospaced()).textSelection(.enabled) }
+                }
+
+                if !disasm.isEmpty {
+                    Section("Disassembly (Thumb-2)") {
+                        ForEach(disasm) { line in
+                            Text("\(line.addr)  \((line.bytes + "         ").prefix(9))  \(line.text)")
+                                .font(.caption.monospaced())
+                        }
+                    }
                 }
 
                 Section("Write Memory") {
