@@ -34,7 +34,6 @@ struct GdbGatewayView: View {
     @State private var registers: [UInt32] = []
     @State private var memDump = ""
     @State private var busy = false
-    @State private var showRebootConfirm = false
 
     private struct MemoryRegion { let label: String; let addr: String?; let len: Int }
 
@@ -67,31 +66,25 @@ struct GdbGatewayView: View {
                         .foregroundStyle(Phreak.violet)
                     // `monitor disarm`'s deferred exit is not reliable on current
                     // firmware (confirmed on hardware: LEDs stayed on the gateway's
-                    // armed color after a successful disarm reply). `monitor reset`
-                    // reboots the device outright, which is unconditional and
-                    // doesn't depend on that same deferred path, so it's the one
-                    // that actually works -- matches Sailfish's own disclaimer on
-                    // this exact command ("This firmware has no 'monitor disarm'.
-                    // Disarm with the device button, or reboot from the pull-down
-                    // menu.") and its separate, dedicated "Reboot device" menu item.
-                    Text("If 'monitor disarm' doesn't actually leave the gateway (check the LEDs), use Reboot Device instead.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    HStack {
-                        Button("monitor disarm") { run { _ = try await session.monitor("disarm") } }
-                        Spacer()
-                        Button("Force local disconnect") { session.leaveLocally() }.foregroundStyle(Phreak.red)
+                    // armed color after a successful disarm reply) -- matches
+                    // Sailfish's own disclaimer on this exact command ("This
+                    // firmware has no 'monitor disarm'. Disarm with the device
+                    // button, or reboot from the pull-down menu."). `monitor
+                    // reset` reboots the device outright, unconditionally
+                    // clearing standalone state, so it's the one that actually
+                    // works -- "Disarm" here sends that instead, and
+                    // reconnects automatically once the device is back
+                    // (AppModel.expectRebootDisconnect), rather than making
+                    // reboot-then-reconnect two separate manual steps.
+                    PrimaryActionButton(title: "Disarm (reboots device)", systemImage: "ladybug", tint: Phreak.violet, disabled: busy) {
+                        run {
+                            model.expectRebootDisconnect = true
+                            _ = try await session.monitor("reset")
+                        }
                     }
-                    .disabled(busy)
-                    Button(role: .destructive) {
-                        showRebootConfirm = true
-                    } label: {
-                        Label("Reboot Device", systemImage: "arrow.clockwise.circle")
-                    }
-                    .disabled(busy)
-                    .confirmationDialog("Reboot the device? This drops the connection.",
-                                        isPresented: $showRebootConfirm, titleVisibility: .visible) {
-                        Button("Reboot", role: .destructive) { run { _ = try await session.monitor("reset") } }
-                    }
+                    Button("Force local disconnect") { session.leaveLocally() }
+                        .foregroundStyle(Phreak.red)
+                        .disabled(busy)
                 }
             } header: { SectionLabel("Gateway", "ladybug", Phreak.violet) }
 

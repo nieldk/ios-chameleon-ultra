@@ -25,6 +25,10 @@ final class BLETransport: NSObject, ObservableObject, Transport {
     private var txChar: CBCharacteristic?
     private var chunks: [Data] = []
     private var wantScan = false
+    /// The last peripheral actually connected to -- kept across a disconnect
+    /// (unlike `peripheral`, which `reset()` clears) so `reconnect()` can
+    /// reattach to the same device without a fresh scan.
+    private var lastPeripheral: CBPeripheral?
 
     func scan() {
         wantScan = true
@@ -39,7 +43,20 @@ final class BLETransport: NSObject, ObservableObject, Transport {
         central.stopScan()
         state = "Connecting"
         peripheral = d.peripheral
+        lastPeripheral = d.peripheral
         central.connect(d.peripheral)
+    }
+
+    /// Reattaches to the most recently connected peripheral directly, with no
+    /// new scan -- the same CBPeripheral object stays valid across a reboot
+    /// and `connect()` just waits until the device resumes advertising, which
+    /// it does on its own once boot finishes.
+    func reconnect() {
+        guard let p = lastPeripheral else { return }
+        wantScan = false
+        state = "Reconnecting"
+        peripheral = p
+        central.connect(p)
     }
 
     func disconnect() {

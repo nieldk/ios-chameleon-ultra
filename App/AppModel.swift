@@ -115,7 +115,21 @@ final class AppModel: ObservableObject {
         // visible on reconnect regardless (GdbGatewayView no longer gates
         // the Console section on `armed`).
         if gdbSession.armed { gdbSession.leaveLocally() }
+
+        if expectRebootDisconnect {
+            expectRebootDisconnect = false
+            ble.reconnect()
+        }
     }
+
+    /// Set just before sending `monitor reset` from the GDB gateway screen,
+    /// so the disconnect it causes (device reboots, BLE link drops) triggers
+    /// an automatic reconnect instead of leaving the user stuck on
+    /// ConnectView. `monitor disarm`'s deferred exit doesn't reliably leave
+    /// the gateway on current firmware (confirmed on hardware), so rebooting
+    /// is now the one real way to leave it -- this is what makes that a
+    /// single button rather than "reboot, then reconnect by hand".
+    var expectRebootDisconnect = false
 
     func refresh() async throws {
         info = try await client.deviceInfo()
