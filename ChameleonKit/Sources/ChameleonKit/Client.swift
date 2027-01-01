@@ -7,7 +7,7 @@ public protocol Transport: AnyObject {
 }
 
 public enum ClientError: LocalizedError, Equatable {
-    case notConnected, timeout, badReply
+    case notConnected, timeout, badReply, gatewayOwnsLink
     case status(UInt16)
 
     public var errorDescription: String? {
@@ -15,6 +15,7 @@ public enum ClientError: LocalizedError, Equatable {
         case .notConnected: return "Not connected"
         case .timeout: return "No response from device"
         case .badReply: return "Unexpected reply"
+        case .gatewayOwnsLink: return "GDB gateway owns the link"
         case .status(let s): return Status.text(s)
         }
     }
@@ -29,6 +30,16 @@ public final class Client {
     private var nextID = 0
     private var busy = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
+    /// True from setRawReceiver(handler) until setRawReceiver(nil) -- i.e.
+    /// while the GDB gateway (or anything else bypassing framed CLI) owns
+    /// the link. Matches ChameleonBle::sendCommand's own guard ("Armed GDB
+    /// gateway: the link carries RSP, CLI frames would be garbage"): without
+    /// it, a framed command sent during this window -- including the brief
+    /// gap after a successful `monitor disarm` reply, before the device has
+    /// actually left the gateway on its next standalone tick -- writes
+    /// garbage onto an RSP-speaking link and then hangs until send()'s own
+    /// timeout, since nothing routes its reply back through receive().
+    private var rawModeActive = false
 
     public init() {}
 
@@ -50,6 +61,7 @@ public final class Client {
         await acquire()
         defer { release() }
         guard let transport else { throw ClientError.notConnected }
+        guard !rawModeActive else { throw ClientError.gatewayOwnsLink }
         parser.reset()
         nextID += 1
         let id = nextID
@@ -70,6 +82,7 @@ public final class Client {
     /// Fire-and-forget: for commands where the device disconnects/reboots
     /// before it can reply (e.g. ENTER_BOOTLOADER's send_cmd_auto(close=True)).
     public func sendNoReply(_ cmd: Cmd, _ data: Data = Data()) {
+        guard !rawModeActive else { return }
         transport?.write(Frame(command: cmd.rawValue, data: data).encoded)
     }
 
@@ -87,8 +100,10 @@ public final class Client {
     public func setRawReceiver(_ handler: ((Data) -> Void)?) {
         guard let transport else { return }
         if let handler {
+            rawModeActive = true
             transport.onReceive = handler
         } else {
+            rawModeActive = false
             parser.reset()
             transport.onReceive = { [weak self] in self?.receive($0) }
         }
