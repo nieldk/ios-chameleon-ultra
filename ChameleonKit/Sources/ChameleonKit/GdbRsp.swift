@@ -181,12 +181,16 @@ public final class GdbRspSession: ObservableObject {
     private func sendAcked(_ payload: Data, timeout: Double = 3) async throws {
         guard armed else { throw GdbRspError.notArmed }
         let escaped = Self.escape(payload)
-        let csum = Self.checksum(payload)
+        // RSP checksum is over the packet-data field as transmitted (i.e.
+        // post-escaping), matching gdb_rsp.c's m_csum accumulation over the
+        // raw bytes between '$' and '#' -- NOT over the pre-escape payload.
+        let csum = Self.checksum(escaped)
         var pkt = Data([UInt8(ascii: "$")])
         pkt.append(escaped)
         pkt.append(UInt8(ascii: "#"))
         pkt.append(contentsOf: Array(String(format: "%02x", csum).utf8))
         for attempt in 0..<3 {
+            note("TX " + pkt.hex)
             client.rawWrite(pkt)
             let acked = await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
                 ackCont = cont
@@ -209,6 +213,7 @@ public final class GdbRspSession: ObservableObject {
     /// waiting (an unsolicited stop reply after `resume()`), appends it to
     /// `log` instead.
     private func feed(_ data: Data) {
+        note("RX " + data.hex)
         rxBuf.append(data)
         while true {
             while let first = rxBuf.first, first == UInt8(ascii: "+") || first == UInt8(ascii: "-") {
