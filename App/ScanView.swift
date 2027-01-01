@@ -147,25 +147,37 @@ struct ScanView: View {
         }
     }
 
+    // Plain (non-ViewBuilder) helper: computing this inline inside the
+    // ViewBuilder function below (an array literal of ternaries feeding
+    // compactMap, inside an `if`, inside a VStack) was the second "unable to
+    // type-check this expression in reasonable time" CI failure -- the
+    // builder was trying to solve that inference *and* the view composition
+    // together. Moving the string logic out to ordinary Swift removes that
+    // combination entirely.
+    private func enumSummaryLine(_ idx: Int) -> String? {
+        guard idx < enumInfo.count else { return nil }
+        let info = enumInfo[idx]
+        var parts: [String] = []
+        if info.mifare { parts.append("MIFARE Classic") }
+        if !info.prng.isEmpty { parts.append("PRNG: " + info.prng) }
+        if !info.magic.isEmpty { parts.append("Magic: " + info.magic) }
+        guard !parts.isEmpty else { return nil }
+        return parts.joined(separator: "  \u{2022}  ")
+    }
+
+    private func enumCardSubtitle(_ tag: HF14ATag) -> String {
+        "SAK 0x" + String(format: "%02X", tag.sak) + "  ATQA " + tag.atqa.hex
+            + (tag.ats.isEmpty ? "" : "  ATS " + tag.ats.hex)
+    }
+
     @ViewBuilder
     private func enumCardRow(_ idx: Int, _ tag: HF14ATag) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Tag \(idx + 1) / \(enumCards.count)").font(.subheadline.weight(.semibold))
             Text(tag.uid.hex).font(.system(.body, design: .monospaced))
-            Text("SAK 0x" + String(format: "%02X", tag.sak) + "  ATQA " + tag.atqa.hex
-                 + (tag.ats.isEmpty ? "" : "  ATS " + tag.ats.hex))
-                .font(.caption).foregroundStyle(.secondary)
-            if idx < enumInfo.count {
-                let info = enumInfo[idx]
-                let parts: [String] = [
-                    info.mifare ? "MIFARE Classic" : nil,
-                    info.prng.isEmpty ? nil : "PRNG: \(info.prng)",
-                    info.magic.isEmpty ? nil : "Magic: \(info.magic)",
-                ].compactMap { $0 }
-                if !parts.isEmpty {
-                    Text(parts.joined(separator: "  \u{2022}  "))
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
+            Text(enumCardSubtitle(tag)).font(.caption).foregroundStyle(.secondary)
+            if let summary = enumSummaryLine(idx) {
+                Text(summary).font(.footnote).foregroundStyle(.secondary)
             }
             if enumIndex == idx {
                 Text("Probing (\(enumPhase))…").font(.footnote.italic()).foregroundStyle(Phreak.cyan)
