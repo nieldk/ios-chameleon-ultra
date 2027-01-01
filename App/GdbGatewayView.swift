@@ -110,7 +110,7 @@ struct GdbGatewayView: View {
                     Picker("Region", selection: $memRegion) {
                         ForEach(Self.memoryRegions, id: \.label) { region in Text(region.label).tag(region.label) }
                     }
-                    .onChange(of: memRegion) { _, label in
+                    .onChange(of: memRegion) { label in
                         guard let region = Self.memoryRegions.first(where: { $0.label == label }), let addr = region.addr else { return }
                         memAddr = addr
                         memLen = String(region.len)
