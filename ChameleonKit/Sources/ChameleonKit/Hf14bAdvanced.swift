@@ -224,12 +224,12 @@ extension Client {
     public static let st25tbImageSize = 77
 
     public func st25tbGetEmuData() async throws -> Data {
-        try await send(.st25tbGetEmuData, Data(), ok: [Status.hfOK]).data
+        try await send(.st25tbGetEmuData, Data(), ok: [Status.success, Status.hfOK]).data
     }
 
     public func st25tbSetEmuData(_ image: Data) async throws {
         guard image.count == Self.st25tbImageSize else { throw ClientError.badReply }
-        _ = try await send(.st25tbSetEmuData, image, ok: [Status.hfOK])
+        _ = try await send(.st25tbSetEmuData, image, ok: [Status.success, Status.hfOK])
     }
 
     /// Scans a real ST25TB card and loads it into the current slot for

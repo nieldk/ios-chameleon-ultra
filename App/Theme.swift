@@ -115,6 +115,7 @@ struct SlotTile: View {
     let number: Int
     let active: Bool
     let summary: String
+    var details: [String] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -132,6 +133,10 @@ struct SlotTile: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+            ForEach(details, id: \.self) {
+                Text($0).font(.caption2.monospaced()).foregroundStyle(Phreak.cyan)
+                    .lineLimit(1).truncationMode(.middle)
+            }
         }
         .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
         .padding(14)

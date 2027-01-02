@@ -21,6 +21,8 @@ final class AppModel: ObservableObject {
     @Published var name = ""
     @Published var info = DeviceInfo()
     @Published var slots: [Slot] = []
+    @Published var slotData: [Int: SlotData] = [:]
+    @Published var readingSlots = false
     @Published var active = 0
     @Published var error: String?
 
@@ -104,6 +106,7 @@ final class AppModel: ObservableObject {
         demo = nil
         connected = false
         slots = []
+        slotData = [:]
         info = DeviceInfo()
         // Matches Sailfish's connectedChanged handler exactly:
         // `if (!m_connected) { m_gdb->setActive(false); m_gdbArmStep = 0; }`.
@@ -135,6 +138,20 @@ final class AppModel: ObservableObject {
         info = try await client.deviceInfo()
         active = try await client.activeSlot()
         slots = try await client.slots()
+    }
+
+    /// Reads stored UIDs/IDs; pass one slot to update just that one.
+    func loadSlotData(only index: Int? = nil) async {
+        guard connected, !readingSlots else { return }
+        readingSlots = true
+        defer { readingSlots = false }
+        do {
+            if slots.isEmpty { slots = try await client.slots() }
+            let wanted = slots.filter { index == nil || $0.id == index }
+            let data = try await client.slotData(wanted)
+            for s in wanted { slotData[s.id] = data[s.id] }
+        } catch is CancellationError {
+        } catch { self.error = error.localizedDescription }
     }
 
     func run(_ op: @escaping @MainActor () async throws -> Void) {

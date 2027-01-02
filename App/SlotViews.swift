@@ -12,8 +12,10 @@ struct SlotsView: View {
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(model.slots) { s in
                         NavigationLink { SlotDetailView(index: s.id) } label: {
-                            SlotTile(number: s.id + 1, active: s.id == model.active, summary: summary(s))
+                            SlotTile(number: s.id + 1, active: s.id == model.active, summary: summary(s),
+                                     details: details(s.id))
                         }
+                        .disabled(model.readingSlots)   // active slot is moving
                     }
                 }
             }
@@ -21,7 +23,19 @@ struct SlotsView: View {
         }
         .navigationTitle("Slots")
         .background(Phreak.bg)
-        .refreshable { model.run { try await model.refresh() } }
+        .refreshable {
+            // own task: a redraw can cancel the refreshable one
+            await Task {
+                do { try await model.refresh() } catch { model.error = error.localizedDescription }
+                await model.loadSlotData()
+            }.value
+        }
+        .task { await model.loadSlotData() }
+    }
+
+    private func details(_ i: Int) -> [String] {
+        let d = model.slotData[i]
+        return [d?.hf.map { "UID \($0.uid.hex)" }, d?.lfID.map { "ID \($0)" }].compactMap { $0 }
     }
 
     // "Empty" when neither band holds a tag, otherwise the enabled band(s)' type/nickname.
@@ -57,6 +71,19 @@ struct SlotDetailView: View {
                     }
                     .disabled(index == model.active)
                 }
+                if let d = model.slotData[index], d.hf != nil || d.lfID != nil {
+                    Section {
+                        if let a = d.hf {
+                            stored("UID", a.uid.hex)
+                            if !a.atqa.isEmpty {
+                                stored("ATQA", a.atqa.hex)
+                                stored("SAK", Data([a.sak]).hex)
+                            }
+                            if !a.ats.isEmpty { stored("ATS", a.ats.hex) }
+                        }
+                        if let id = d.lfID { stored("LF ID", id) }
+                    } header: { SectionLabel("Stored data", "internaldrive", Phreak.violet) }
+                }
                 section("HF", Phreak.cyan, .hf, s.hfType, s.hfEnabled, TagType.hf, $hfNick)
                 section("LF", Phreak.amber, .lf, s.lfType, s.lfEnabled, TagType.lf, $lfNick)
                 if index == model.active, let p = LFProtocol.of(s.lfType), p.set != nil {
@@ -73,6 +100,10 @@ struct SlotDetailView: View {
             hfNick = s.hfNick
             lfNick = s.lfNick
         }
+    }
+
+    private func stored(_ name: String, _ value: String) -> some View {
+        LabeledContent(name) { Text(value).font(.footnote.monospaced()).textSelection(.enabled) }
     }
 
     @ViewBuilder
@@ -98,6 +129,7 @@ struct SlotDetailView: View {
         model.run {
             try await op()
             try await model.refresh()
+            await model.loadSlotData(only: index)
         }
     }
 }

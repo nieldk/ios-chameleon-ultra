@@ -41,6 +41,18 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(tags.first?.uid.hex, "DEADBEEF")
     }
 
+    func testSlotDataRestoresActiveSlot() async throws {
+        let c = Client()
+        c.attach(DemoTransport())
+        try await c.setActiveSlot(5)
+        let d = try await c.slotData(try await c.slots())
+        XCTAssertEqual(d[0]?.hf?.uid.hex, "DEADBEEF")
+        XCTAssertEqual(d[0]?.lfID, "0102030405")
+        XCTAssertNil(d[1])
+        let active = try await c.activeSlot()
+        XCTAssertEqual(active, 5)
+    }
+
     func testTimeout() async {
         final class Silent: Transport {
             var onReceive: ((Data) -> Void)?
