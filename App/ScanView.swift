@@ -111,50 +111,58 @@ struct ScanView: View {
     // of step with Device's Tools grid. Same destinations, grid layout. Own
     // @ViewBuilder property for the same type-checker reason as scanHero/enumSection.
     //
-    // Was a LazyVGrid: for a fixed 14-item list that's pure overhead, and it's
-    // the likely cause of "MIFARE Dump opens Rejsekort" reports under
-    // Switch Control / Full Keyboard Access -- LazyVGrid only instantiates
-    // cells on demand, so assistive tech's focus/activation index can land on
-    // a NavigationLink that hasn't been (re)bound to the currently-visible
-    // cell yet. A plain Grid lays out all 14 eagerly; no laziness, no
-    // mismatch. Trivial cost at this size.
+    // Was 14 closure-based `NavigationLink { dest() } label: {}` siblings
+    // (first via LazyVGrid, then via an eager Grid -- neither mattered).
+    // Confirmed on-device: *every* tile pushed the same destination
+    // (Rejsekort, the last one). That's the known SwiftUI regression where
+    // multiple closure-based NavigationLinks as direct siblings in one
+    // container can coalesce onto a single destination. Value-based
+    // navigation (NavigationLink(value:) + .navigationDestination(for:)
+    // below) doesn't share that failure mode -- one central resolver builds
+    // the destination from the tapped value instead of 14 separate stored
+    // closures.
     @ViewBuilder
     private var attacksSection: some View {
         Section {
             Grid(horizontalSpacing: 12, verticalSpacing: 12) {
                 GridRow {
-                    NavGridTile(title: "MFC Attacks", systemImage: "key.fill", tint: Phreak.red) { HfAttacksView() }
-                    NavGridTile(title: "MIFARE Dump", systemImage: "square.stack.3d.down.forward", tint: Phreak.red) { MfcDumpView() }
+                    attackTile("MFC Attacks", "key.fill", .mfcAttacks)
+                    attackTile("MIFARE Dump", "square.stack.3d.down.forward", .mfcDump)
                 }
                 GridRow {
-                    NavGridTile(title: "Autopwn", systemImage: "bolt.fill", tint: Phreak.red) { AutopwnView() }
-                    NavGridTile(title: "Nested Attack", systemImage: "arrow.triangle.branch", tint: Phreak.red) { NestedAttackView() }
+                    attackTile("Autopwn", "bolt.fill", .autopwn)
+                    attackTile("Nested Attack", "arrow.triangle.branch", .nestedAttack)
                 }
                 GridRow {
-                    NavGridTile(title: "Darkside", systemImage: "bolt.shield", tint: Phreak.red) { DarksideAttackView() }
-                    NavGridTile(title: "mfkey32", systemImage: "doc.text.magnifyingglass", tint: Phreak.red) { Mfkey32View() }
+                    attackTile("Darkside", "bolt.shield", .darkside)
+                    attackTile("mfkey32", "doc.text.magnifyingglass", .mfkey32)
                 }
                 GridRow {
-                    NavGridTile(title: "Dictionary", systemImage: "character.book.closed", tint: Phreak.red) { DictionaryView() }
-                    NavGridTile(title: "Raw 14A / Sniff", systemImage: "waveform", tint: Phreak.red) { Hf14ARawView() }
+                    attackTile("Dictionary", "character.book.closed", .dictionary)
+                    attackTile("Raw 14A / Sniff", "waveform", .raw14a)
                 }
                 GridRow {
-                    NavGridTile(title: "HF Trace", systemImage: "key.radiowaves.forward", tint: Phreak.red) { Hf14aTraceView() }
-                    NavGridTile(title: "Static Response", systemImage: "creditcard", tint: Phreak.red) { Hf14a4View() }
+                    attackTile("HF Trace", "key.radiowaves.forward", .hfTrace)
+                    attackTile("Static Response", "creditcard", .staticResponse)
                 }
                 GridRow {
-                    NavGridTile(title: "MFU/NTAG", systemImage: "tag.fill", tint: Phreak.red) { MfuNtagView() }
-                    NavGridTile(title: "HF Extras", systemImage: "square.stack.3d.up", tint: Phreak.red) { HfExtrasView() }
+                    attackTile("MFU/NTAG", "tag.fill", .mfuNtag)
+                    attackTile("HF Extras", "square.stack.3d.up", .hfExtras)
                 }
                 GridRow {
-                    NavGridTile(title: "Passport", systemImage: "person.text.rectangle", tint: Phreak.red) { PassportView() }
-                    NavGridTile(title: "Rejsekort", systemImage: "tram.fill", tint: Phreak.red) { RejsekortView() }
+                    attackTile("Passport", "person.text.rectangle", .passport)
+                    attackTile("Rejsekort", "tram.fill", .rejsekort)
                 }
             }
             .padding(.vertical, 4)
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         } header: { SectionLabel("Attacks & Raw Access", "bolt.shield", Phreak.red) }
+        .navigationDestination(for: HfAttackDestination.self) { hfAttackDestinationView($0) }
+    }
+
+    private func attackTile(_ title: String, _ icon: String, _ value: HfAttackDestination) -> some View {
+        NavigationLink(value: value) { GridTileLabel(title: title, systemImage: icon, tint: Phreak.red) }
     }
 
     // Split out of `body` -- a Section this size (button + ForEach + per-row
@@ -323,5 +331,34 @@ struct ScanView: View {
                 }
             }
         }
+    }
+}
+
+/// Destinations for the "Attacks & Raw Access" grid (see ScanView.attacksSection).
+/// A plain Hashable enum resolved by a single .navigationDestination(for:) --
+/// deliberately NOT 14 separate closure-based NavigationLinks, which is what
+/// coalesced every tile onto the same (last) destination on-device.
+private enum HfAttackDestination: Hashable {
+    case mfcAttacks, mfcDump, autopwn, nestedAttack, darkside, mfkey32, dictionary
+    case raw14a, hfTrace, staticResponse, mfuNtag, hfExtras, passport, rejsekort
+}
+
+@ViewBuilder
+private func hfAttackDestinationView(_ d: HfAttackDestination) -> some View {
+    switch d {
+    case .mfcAttacks: HfAttacksView()
+    case .mfcDump: MfcDumpView()
+    case .autopwn: AutopwnView()
+    case .nestedAttack: NestedAttackView()
+    case .darkside: DarksideAttackView()
+    case .mfkey32: Mfkey32View()
+    case .dictionary: DictionaryView()
+    case .raw14a: Hf14ARawView()
+    case .hfTrace: Hf14aTraceView()
+    case .staticResponse: Hf14a4View()
+    case .mfuNtag: MfuNtagView()
+    case .hfExtras: HfExtrasView()
+    case .passport: PassportView()
+    case .rejsekort: RejsekortView()
     }
 }
