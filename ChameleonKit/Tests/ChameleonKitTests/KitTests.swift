@@ -169,7 +169,8 @@ final class CloneTests: XCTestCase {
         XCTAssertEqual(mf1SizeFromSAK(0x38).sectorCount, 40)
         XCTAssertEqual(mf1SizeFromSAK(0x19).sectorCount, 32)
         // a 1K Renfe reports SAK 0x10; the old table sized it as 2K
-        XCTAssertEqual(mf1SizeFromSAK(0x10), ("1K", 16))
+        XCTAssertEqual(mf1SizeFromSAK(0x10).sectorCount, 16)
+        XCTAssertEqual(mf1SizeFromSAK(0x10).name, "1K")
         XCTAssertEqual(mf1SizeFromSAK(0x00).sectorCount, 16)
     }
 
