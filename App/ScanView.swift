@@ -100,6 +100,7 @@ struct ScanView: View {
         }
         .navigationTitle("HF")
         .phreakBackground()
+        .navigationDestination(for: HfAttackDestination.self) { hfAttackDestinationView($0) }
     }
 
     @ViewBuilder
@@ -158,7 +159,6 @@ struct ScanView: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         } header: { SectionLabel("Attacks & Raw Access", "bolt.shield", Phreak.red) }
-        .navigationDestination(for: HfAttackDestination.self) { hfAttackDestinationView($0) }
     }
 
     private func attackTile(_ title: String, _ icon: String, _ value: HfAttackDestination) -> some View {
