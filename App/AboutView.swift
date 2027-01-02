@@ -8,7 +8,10 @@ struct AboutView: View {
     private var version: String {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
-        return "\(v) (\(b))"
+        let sha = Bundle.main.infoDictionary?["GitCommitSHA"] as? String ?? "?"
+        // b/sha come from CI (run number / git SHA) so two installs are never
+        // mistaken for the same build -- local Xcode builds show "0/local".
+        return "\(v) (build \(b) \u{00B7} \(sha))"
     }
 
     var body: some View {

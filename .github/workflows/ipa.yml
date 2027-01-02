@@ -13,12 +13,15 @@ jobs:
         run: |
           xcodebuild -project ChameleonUltra.xcodeproj -scheme ChameleonUltra \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            CI_BUILD_NUMBER="$GITHUB_RUN_NUMBER" GIT_COMMIT_SHA="$(git rev-parse --short HEAD)" \
+            build
       - name: Package
         run: |
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/ChameleonUltra.app Payload/
           zip -qry ChameleonUltra-unsigned.ipa Payload
+          echo "Packaged run #$GITHUB_RUN_NUMBER @ $(git rev-parse --short HEAD)"
       - uses: actions/upload-artifact@v4
         with:
           name: ChameleonUltra-unsigned
