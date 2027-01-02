@@ -160,6 +160,19 @@ final class CloneTests: XCTestCase {
         XCTAssertEqual(mf1SectorOf(block: 255), 39)
     }
 
+    func testMf1SizeFromSAK() {
+        // masked-SAK tree, matching PM3
+        XCTAssertEqual(mf1SizeFromSAK(0x08).sectorCount, 16)
+        XCTAssertEqual(mf1SizeFromSAK(0x01).sectorCount, 16)
+        XCTAssertEqual(mf1SizeFromSAK(0x09).sectorCount, 5)
+        XCTAssertEqual(mf1SizeFromSAK(0x18).sectorCount, 40)
+        XCTAssertEqual(mf1SizeFromSAK(0x38).sectorCount, 40)
+        XCTAssertEqual(mf1SizeFromSAK(0x19).sectorCount, 32)
+        // a 1K Renfe reports SAK 0x10; the old table sized it as 2K
+        XCTAssertEqual(mf1SizeFromSAK(0x10), ("1K", 16))
+        XCTAssertEqual(mf1SizeFromSAK(0x00).sectorCount, 16)
+    }
+
     func testSectorMask() {
         // A set bit means "skip this (sector, key type)" -- verified against
         // mf1_toolbox_check_keys_of_sectors in mf1_toolbox.c, which only
