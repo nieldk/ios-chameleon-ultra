@@ -76,6 +76,12 @@ final class StageTwoTests: XCTestCase {
         XCTAssertEqual(bits.count, 32)
     }
 
+    func testEM410xPageAcceptsElectra() {
+        let em = LFProtocol.of(100)!
+        XCTAssertEqual(em.variant(for: "12345678901234121212121212").id, 104)
+        XCTAssertEqual(em.variant(for: "1234567890").id, 100)
+    }
+
     func testEveryProtocolRoundTrips() async throws {
         let (c, _) = make()
         for p in LFProtocol.all {

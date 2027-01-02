@@ -13,6 +13,12 @@ public struct LFProtocol: Identifiable, Hashable {
         return d?.count == length ? d : nil
     }
 
+    // a 13-byte ID on the EM410x page is Electra
+    public func variant(for input: String) -> LFProtocol {
+        guard id == 100, Data(hex: input)?.count == 13 else { return self }
+        return Self.of(104) ?? self
+    }
+
     public func format(_ d: Data) -> String {
         isText ? String(decoding: d, as: UTF8.self) : d.hex
     }

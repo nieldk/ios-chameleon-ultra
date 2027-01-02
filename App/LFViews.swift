@@ -124,7 +124,7 @@ struct LFProtocolView: View {
                     }
                 }
             }
-            Section(proto.isText ? "ID (\(proto.length) characters)" : "ID (\(proto.length) bytes hex)") {
+            Section(proto.isText ? "ID (\(proto.length) characters)" : "ID (\(proto.variant(for: id).length) bytes hex)") {
                 HexField(title: "ID", text: $id)
                 if proto.id == 200, let d = proto.parse(id), let h = HIDProx(d) {
                     Text("Format \(h.format)  FC \(h.fc)  CN \(h.cn)")
@@ -146,7 +146,7 @@ struct LFProtocolView: View {
             if proto.id == 200 || proto.id == 201 { builder }
             Section {
                 if proto.write != nil {
-                    PrimaryActionButton(title: "Clone to T55xx", systemImage: "doc.on.doc", tint: Phreak.amber, disabled: proto.parse(id) == nil) {
+                    PrimaryActionButton(title: "Clone to T55xx", systemImage: "doc.on.doc", tint: Phreak.amber, disabled: proto.variant(for: id).parse(id) == nil) {
                         confirm = true
                     }
                 }
@@ -157,8 +157,9 @@ struct LFProtocolView: View {
         .phreakBackground()
         .confirmationDialog("Overwrite the card on the antenna?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Write", role: .destructive) {
-                guard let d = proto.parse(id) else { return }
-                act("Written") { try await model.client.clone(proto, d) }
+                let p = proto.variant(for: id)
+                guard let d = p.parse(id) else { return }
+                act("Written") { try await model.client.clone(p, d) }
             }
         }
     }
