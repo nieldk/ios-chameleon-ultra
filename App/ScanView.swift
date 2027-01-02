@@ -22,7 +22,6 @@ struct ScanView: View {
     @State private var enumRunning = false
     @State private var enumIndex = -1     // -1 = no probe in progress
     @State private var enumPhase = ""     // "locking" | "support" | "prng" | "magic" | "unlocking"
-    private let gridColumns = [GridItem(.flexible()), GridItem(.flexible())]
 
     var body: some View {
         List {
@@ -111,24 +110,46 @@ struct ScanView: View {
     // A 14-row flat list here read as a wall of near-identical red rows, out
     // of step with Device's Tools grid. Same destinations, grid layout. Own
     // @ViewBuilder property for the same type-checker reason as scanHero/enumSection.
+    //
+    // Was a LazyVGrid: for a fixed 14-item list that's pure overhead, and it's
+    // the likely cause of "MIFARE Dump opens Rejsekort" reports under
+    // Switch Control / Full Keyboard Access -- LazyVGrid only instantiates
+    // cells on demand, so assistive tech's focus/activation index can land on
+    // a NavigationLink that hasn't been (re)bound to the currently-visible
+    // cell yet. A plain Grid lays out all 14 eagerly; no laziness, no
+    // mismatch. Trivial cost at this size.
     @ViewBuilder
     private var attacksSection: some View {
         Section {
-            LazyVGrid(columns: gridColumns, spacing: 12) {
-                NavGridTile(title: "MFC Attacks", systemImage: "key.fill", tint: Phreak.red) { HfAttacksView() }
-                NavGridTile(title: "MIFARE Dump", systemImage: "square.stack.3d.down.forward", tint: Phreak.red) { MfcDumpView() }
-                NavGridTile(title: "Autopwn", systemImage: "bolt.fill", tint: Phreak.red) { AutopwnView() }
-                NavGridTile(title: "Nested Attack", systemImage: "arrow.triangle.branch", tint: Phreak.red) { NestedAttackView() }
-                NavGridTile(title: "Darkside", systemImage: "bolt.shield", tint: Phreak.red) { DarksideAttackView() }
-                NavGridTile(title: "mfkey32", systemImage: "doc.text.magnifyingglass", tint: Phreak.red) { Mfkey32View() }
-                NavGridTile(title: "Dictionary", systemImage: "character.book.closed", tint: Phreak.red) { DictionaryView() }
-                NavGridTile(title: "Raw 14A / Sniff", systemImage: "waveform", tint: Phreak.red) { Hf14ARawView() }
-                NavGridTile(title: "HF Trace", systemImage: "key.radiowaves.forward", tint: Phreak.red) { Hf14aTraceView() }
-                NavGridTile(title: "Static Response", systemImage: "creditcard", tint: Phreak.red) { Hf14a4View() }
-                NavGridTile(title: "MFU/NTAG", systemImage: "tag.fill", tint: Phreak.red) { MfuNtagView() }
-                NavGridTile(title: "HF Extras", systemImage: "square.stack.3d.up", tint: Phreak.red) { HfExtrasView() }
-                NavGridTile(title: "Passport", systemImage: "person.text.rectangle", tint: Phreak.red) { PassportView() }
-                NavGridTile(title: "Rejsekort", systemImage: "tram.fill", tint: Phreak.red) { RejsekortView() }
+            Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                GridRow {
+                    NavGridTile(title: "MFC Attacks", systemImage: "key.fill", tint: Phreak.red) { HfAttacksView() }
+                    NavGridTile(title: "MIFARE Dump", systemImage: "square.stack.3d.down.forward", tint: Phreak.red) { MfcDumpView() }
+                }
+                GridRow {
+                    NavGridTile(title: "Autopwn", systemImage: "bolt.fill", tint: Phreak.red) { AutopwnView() }
+                    NavGridTile(title: "Nested Attack", systemImage: "arrow.triangle.branch", tint: Phreak.red) { NestedAttackView() }
+                }
+                GridRow {
+                    NavGridTile(title: "Darkside", systemImage: "bolt.shield", tint: Phreak.red) { DarksideAttackView() }
+                    NavGridTile(title: "mfkey32", systemImage: "doc.text.magnifyingglass", tint: Phreak.red) { Mfkey32View() }
+                }
+                GridRow {
+                    NavGridTile(title: "Dictionary", systemImage: "character.book.closed", tint: Phreak.red) { DictionaryView() }
+                    NavGridTile(title: "Raw 14A / Sniff", systemImage: "waveform", tint: Phreak.red) { Hf14ARawView() }
+                }
+                GridRow {
+                    NavGridTile(title: "HF Trace", systemImage: "key.radiowaves.forward", tint: Phreak.red) { Hf14aTraceView() }
+                    NavGridTile(title: "Static Response", systemImage: "creditcard", tint: Phreak.red) { Hf14a4View() }
+                }
+                GridRow {
+                    NavGridTile(title: "MFU/NTAG", systemImage: "tag.fill", tint: Phreak.red) { MfuNtagView() }
+                    NavGridTile(title: "HF Extras", systemImage: "square.stack.3d.up", tint: Phreak.red) { HfExtrasView() }
+                }
+                GridRow {
+                    NavGridTile(title: "Passport", systemImage: "person.text.rectangle", tint: Phreak.red) { PassportView() }
+                    NavGridTile(title: "Rejsekort", systemImage: "tram.fill", tint: Phreak.red) { RejsekortView() }
+                }
             }
             .padding(.vertical, 4)
             .listRowInsets(EdgeInsets())
