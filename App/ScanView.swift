@@ -22,6 +22,7 @@ struct ScanView: View {
     @State private var enumRunning = false
     @State private var enumIndex = -1     // -1 = no probe in progress
     @State private var enumPhase = ""     // "locking" | "support" | "prng" | "magic" | "unlocking"
+    private let gridColumns = [GridItem(.flexible()), GridItem(.flexible())]
 
     var body: some View {
         List {
@@ -93,22 +94,7 @@ struct ScanView: View {
             Section {
                 navRow("Clone MIFARE Classic to Slot", "doc.on.doc") { CloneMfcView() }
             } header: { SectionLabel("Store a Card", "doc.on.doc", Phreak.cyan) }
-            Section {
-                navRow("MFC Attacks (keys, darkside, dump)", "key.fill") { HfAttacksView() }
-                navRow("MIFARE Dump (all sectors -> file)", "square.stack.3d.down.forward") { MfcDumpView() }
-                navRow("Autopwn (MFC key recovery)", "bolt.fill") { AutopwnView() }
-                navRow("Nested Attack", "arrow.triangle.branch") { NestedAttackView() }
-                navRow("Darkside Attack", "bolt.shield") { DarksideAttackView() }
-                navRow("mfkey32 (detection log -> PC commands)", "doc.text.magnifyingglass") { Mfkey32View() }
-                navRow("Dictionary (save/load found keys)", "character.book.closed") { DictionaryView() }
-                navRow("Raw 14A / Sniff", "waveform") { Hf14ARawView() }
-                navRow("HF Trace (frame decode, auth trace, mfkey64)", "key.radiowaves.forward") { Hf14aTraceView() }
-                navRow("Static Response (HF14A-4 / EMV)", "creditcard") { Hf14a4View() }
-                navRow("MFU/NTAG (password-authed)", "tag.fill") { MfuNtagView() }
-                navRow("HF Extras (14B/ST25TA/ST25TB/DESFire)", "square.stack.3d.up") { HfExtrasView() }
-                navRow("Passport (ICAO 9303)", "person.text.rectangle") { PassportView() }
-                navRow("Rejsekort", "tram.fill") { RejsekortView() }
-            } header: { SectionLabel("Attacks & Raw Access", "bolt.shield", Phreak.red) }
+            attacksSection
             Section {
                 navRow("Advanced / Standalone (GDB, Logic, DebugLog, …)", "terminal") { AdvancedView() }
             } header: { SectionLabel("Standalone", "cpu", Phreak.violet) }
@@ -120,6 +106,34 @@ struct ScanView: View {
     @ViewBuilder
     private func navRow<D: View>(_ title: String, _ icon: String, @ViewBuilder _ dest: () -> D) -> some View {
         NavigationLink { dest() } label: { Label(title, systemImage: icon).foregroundStyle(Phreak.red) }
+    }
+
+    // A 14-row flat list here read as a wall of near-identical red rows, out
+    // of step with Device's Tools grid. Same destinations, grid layout. Own
+    // @ViewBuilder property for the same type-checker reason as scanHero/enumSection.
+    @ViewBuilder
+    private var attacksSection: some View {
+        Section {
+            LazyVGrid(columns: gridColumns, spacing: 12) {
+                NavGridTile(title: "MFC Attacks", systemImage: "key.fill", tint: Phreak.red) { HfAttacksView() }
+                NavGridTile(title: "MIFARE Dump", systemImage: "square.stack.3d.down.forward", tint: Phreak.red) { MfcDumpView() }
+                NavGridTile(title: "Autopwn", systemImage: "bolt.fill", tint: Phreak.red) { AutopwnView() }
+                NavGridTile(title: "Nested Attack", systemImage: "arrow.triangle.branch", tint: Phreak.red) { NestedAttackView() }
+                NavGridTile(title: "Darkside", systemImage: "bolt.shield", tint: Phreak.red) { DarksideAttackView() }
+                NavGridTile(title: "mfkey32", systemImage: "doc.text.magnifyingglass", tint: Phreak.red) { Mfkey32View() }
+                NavGridTile(title: "Dictionary", systemImage: "character.book.closed", tint: Phreak.red) { DictionaryView() }
+                NavGridTile(title: "Raw 14A / Sniff", systemImage: "waveform", tint: Phreak.red) { Hf14ARawView() }
+                NavGridTile(title: "HF Trace", systemImage: "key.radiowaves.forward", tint: Phreak.red) { Hf14aTraceView() }
+                NavGridTile(title: "Static Response", systemImage: "creditcard", tint: Phreak.red) { Hf14a4View() }
+                NavGridTile(title: "MFU/NTAG", systemImage: "tag.fill", tint: Phreak.red) { MfuNtagView() }
+                NavGridTile(title: "HF Extras", systemImage: "square.stack.3d.up", tint: Phreak.red) { HfExtrasView() }
+                NavGridTile(title: "Passport", systemImage: "person.text.rectangle", tint: Phreak.red) { PassportView() }
+                NavGridTile(title: "Rejsekort", systemImage: "tram.fill", tint: Phreak.red) { RejsekortView() }
+            }
+            .padding(.vertical, 4)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+        } header: { SectionLabel("Attacks & Raw Access", "bolt.shield", Phreak.red) }
     }
 
     // Split out of `body` -- a Section this size (button + ForEach + per-row

@@ -60,6 +60,20 @@ struct GridTileLabel: View {
     }
 }
 
+/// Grid-tile variant of a plain nav row: same NavigationLink destination and
+/// icon, laid out as a GridTileLabel for use inside a LazyVGrid instead of a
+/// List row. Keeps long menus (HF/LF) visually consistent with Device's Tools grid.
+struct NavGridTile<Destination: View>: View {
+    let title: String
+    let systemImage: String
+    var tint: Color = Phreak.accent
+    @ViewBuilder var destination: () -> Destination
+
+    var body: some View {
+        NavigationLink { destination() } label: { GridTileLabel(title: title, systemImage: systemImage, tint: tint) }
+    }
+}
+
 /// Tappable action tile (e.g. Disconnect) — GridTileLabel wrapped in a Button.
 struct GridTile: View {
     let title: String

@@ -8,6 +8,7 @@ struct LFView: View {
     @State private var adcResult = ""
     @State private var lfSamples: [UInt8] = []
     @State private var sniffResult = ""
+    private let gridColumns = [GridItem(.flexible()), GridItem(.flexible())]
 
     var body: some View {
         List {
@@ -15,19 +16,28 @@ struct LFView: View {
             searchHero
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
-            // These nav rows used to sit bare at the List root, outside any
-            // Section -- same bug as ConnectView: the cascaded listRowBackground
-            // from .phreakBackground() doesn't reliably reach a row outside a
-            // Section, so these rendered with the plain system style.
+            // A flat list of 12 near-identical amber rows here read as a wall
+            // of list rows, out of step with Device's Tools grid. Same
+            // destinations, grid layout.
             Section {
-                ForEach(LFProtocol.all) { p in
-                    NavigationLink { LFProtocolView(proto: p) } label: { Label(p.name, systemImage: "waveform.path").foregroundStyle(Phreak.amber) }
+                LazyVGrid(columns: gridColumns, spacing: 12) {
+                    ForEach(LFProtocol.all) { p in
+                        NavGridTile(title: p.name, systemImage: "waveform.path", tint: Phreak.amber) { LFProtocolView(proto: p) }
+                    }
                 }
+                .padding(.vertical, 4)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             } header: { SectionLabel("Read & Clone", "doc.on.doc", Phreak.amber) }
             Section {
-                NavigationLink { T55View() } label: { Label("T55xx", systemImage: "square.3.layers.3d") }
-                NavigationLink { Hitag2View() } label: { Label("Hitag2", systemImage: "lock.rectangle") }
-                NavigationLink { EM4x05View() } label: { Label("EM4x05 / 4x69", systemImage: "cpu") }
+                LazyVGrid(columns: gridColumns, spacing: 12) {
+                    NavGridTile(title: "T55xx", systemImage: "square.3.layers.3d", tint: Phreak.violet) { T55View() }
+                    NavGridTile(title: "Hitag2", systemImage: "lock.rectangle", tint: Phreak.violet) { Hitag2View() }
+                    NavGridTile(title: "EM4x05 / 4x69", systemImage: "cpu", tint: Phreak.violet) { EM4x05View() }
+                }
+                .padding(.vertical, 4)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             } header: { SectionLabel("Chips", "memorychip", Phreak.violet) }
             Section {
                 PrimaryActionButton(title: "Start Sniff", systemImage: "waveform", tint: Phreak.amber) {
