@@ -60,17 +60,40 @@ struct GridTileLabel: View {
     }
 }
 
-/// Grid-tile variant of a plain nav row: same NavigationLink destination and
-/// icon, laid out as a GridTileLabel for use inside a LazyVGrid instead of a
-/// List row. Keeps long menus (HF/LF) visually consistent with Device's Tools grid.
-struct NavGridTile<Destination: View>: View {
+/// Navigation state for a tile grid inside a List. List merges every
+/// NavigationLink in a row into one tap target, so tiles there must be Buttons.
+struct TileNav<Route> {
+    private(set) var route: Route?
+    var active = false
+
+    // route stays set after a pop so the page doesn't blank mid-animation
+    mutating func open(_ r: Route) { route = r; active = true }
+}
+
+/// Button tile that opens `route`. Pair with .tileDestination on the List.
+struct NavGridTile<Route>: View {
     let title: String
     let systemImage: String
     var tint: Color = Phreak.accent
-    @ViewBuilder var destination: () -> Destination
+    let route: Route
+    @Binding var nav: TileNav<Route>
 
     var body: some View {
-        NavigationLink { destination() } label: { GridTileLabel(title: title, systemImage: systemImage, tint: tint) }
+        Button { nav.open(route) } label: {
+            GridTileLabel(title: title, systemImage: systemImage, tint: tint)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+extension View {
+    /// Attach to the List itself, not to a row or Section.
+    func tileDestination<Route, D: View>(_ nav: Binding<TileNav<Route>>,
+                                         @ViewBuilder _ page: @escaping (Route) -> D) -> some View {
+        let route = nav.wrappedValue.route
+        return navigationDestination(isPresented: nav.active) {
+            if let route { page(route) }
+        }
     }
 }
 

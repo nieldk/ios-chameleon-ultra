@@ -23,6 +23,8 @@ struct ScanView: View {
     @State private var enumIndex = -1     // -1 = no probe in progress
     @State private var enumPhase = ""     // "locking" | "support" | "prng" | "magic" | "unlocking"
 
+    @State private var attackNav = TileNav<HfAttackDestination>()
+
     var body: some View {
         List {
             PhreakHeader(subtitle: "high frequency", tint: Phreak.cyan)
@@ -100,7 +102,7 @@ struct ScanView: View {
         }
         .navigationTitle("HF")
         .phreakBackground()
-        .navigationDestination(for: HfAttackDestination.self) { hfAttackDestinationView($0) }
+        .tileDestination($attackNav) { hfAttackDestinationView($0) }
     }
 
     @ViewBuilder
@@ -111,17 +113,6 @@ struct ScanView: View {
     // A 14-row flat list here read as a wall of near-identical red rows, out
     // of step with Device's Tools grid. Same destinations, grid layout. Own
     // @ViewBuilder property for the same type-checker reason as scanHero/enumSection.
-    //
-    // Was 14 closure-based `NavigationLink { dest() } label: {}` siblings
-    // (first via LazyVGrid, then via an eager Grid -- neither mattered).
-    // Confirmed on-device: *every* tile pushed the same destination
-    // (Rejsekort, the last one). That's the known SwiftUI regression where
-    // multiple closure-based NavigationLinks as direct siblings in one
-    // container can coalesce onto a single destination. Value-based
-    // navigation (NavigationLink(value:) + .navigationDestination(for:)
-    // below) doesn't share that failure mode -- one central resolver builds
-    // the destination from the tapped value instead of 14 separate stored
-    // closures.
     @ViewBuilder
     private var attacksSection: some View {
         Section {
@@ -162,7 +153,7 @@ struct ScanView: View {
     }
 
     private func attackTile(_ title: String, _ icon: String, _ value: HfAttackDestination) -> some View {
-        NavigationLink(value: value) { GridTileLabel(title: title, systemImage: icon, tint: Phreak.red) }
+        NavGridTile(title: title, systemImage: icon, tint: Phreak.red, route: value, nav: $attackNav)
     }
 
     // Split out of `body` -- a Section this size (button + ForEach + per-row
@@ -335,9 +326,6 @@ struct ScanView: View {
 }
 
 /// Destinations for the "Attacks & Raw Access" grid (see ScanView.attacksSection).
-/// A plain Hashable enum resolved by a single .navigationDestination(for:) --
-/// deliberately NOT 14 separate closure-based NavigationLinks, which is what
-/// coalesced every tile onto the same (last) destination on-device.
 private enum HfAttackDestination: Hashable {
     case mfcAttacks, mfcDump, autopwn, nestedAttack, darkside, mfkey32, dictionary
     case raw14a, hfTrace, staticResponse, mfuNtag, hfExtras, passport, rejsekort

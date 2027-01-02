@@ -9,6 +9,8 @@ struct LFView: View {
     @State private var lfSamples: [UInt8] = []
     @State private var sniffResult = ""
     private let gridColumns = [GridItem(.flexible()), GridItem(.flexible())]
+    private enum LFPage { case proto(LFProtocol), t55, hitag2, em4x05 }
+    @State private var nav = TileNav<LFPage>()
 
     var body: some View {
         List {
@@ -22,7 +24,7 @@ struct LFView: View {
             Section {
                 LazyVGrid(columns: gridColumns, spacing: 12) {
                     ForEach(LFProtocol.all) { p in
-                        NavGridTile(title: p.name, systemImage: "waveform.path", tint: Phreak.amber) { LFProtocolView(proto: p) }
+                        NavGridTile(title: p.name, systemImage: "waveform.path", tint: Phreak.amber, route: .proto(p), nav: $nav)
                     }
                 }
                 .padding(.vertical, 4)
@@ -31,9 +33,9 @@ struct LFView: View {
             } header: { SectionLabel("Read & Clone", "doc.on.doc", Phreak.amber) }
             Section {
                 LazyVGrid(columns: gridColumns, spacing: 12) {
-                    NavGridTile(title: "T55xx", systemImage: "square.3.layers.3d", tint: Phreak.violet) { T55View() }
-                    NavGridTile(title: "Hitag2", systemImage: "lock.rectangle", tint: Phreak.violet) { Hitag2View() }
-                    NavGridTile(title: "EM4x05 / 4x69", systemImage: "cpu", tint: Phreak.violet) { EM4x05View() }
+                    NavGridTile(title: "T55xx", systemImage: "square.3.layers.3d", tint: Phreak.violet, route: .t55, nav: $nav)
+                    NavGridTile(title: "Hitag2", systemImage: "lock.rectangle", tint: Phreak.violet, route: .hitag2, nav: $nav)
+                    NavGridTile(title: "EM4x05 / 4x69", systemImage: "cpu", tint: Phreak.violet, route: .em4x05, nav: $nav)
                 }
                 .padding(.vertical, 4)
                 .listRowInsets(EdgeInsets())
@@ -70,6 +72,14 @@ struct LFView: View {
         }
         .navigationTitle("LF")
         .phreakBackground()
+        .tileDestination($nav) { page in
+            switch page {
+            case .proto(let p): LFProtocolView(proto: p)
+            case .t55: T55View()
+            case .hitag2: Hitag2View()
+            case .em4x05: EM4x05View()
+            }
+        }
     }
 
     private var searchHero: some View {
