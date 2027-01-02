@@ -20,9 +20,15 @@ jobs:
         run: |
           mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/ChameleonUltra.app Payload/
-          zip -qry ChameleonUltra-unsigned.ipa Payload
-          echo "Packaged run #$GITHUB_RUN_NUMBER @ $(git rev-parse --short HEAD)"
+          # Unique filename per build (run number + short SHA) so Sideloadly
+          # (or a browser re-downloading to the same path) can't mistake this
+          # for a file it already has -- a fixed "ChameleonUltra-unsigned.ipa"
+          # name every run invites exactly that.
+          IPA_NAME="ChameleonUltra-${GITHUB_RUN_NUMBER}-$(git rev-parse --short HEAD).ipa"
+          echo "IPA_NAME=$IPA_NAME" >> "$GITHUB_ENV"
+          zip -qry "$IPA_NAME" Payload
+          echo "Packaged run #$GITHUB_RUN_NUMBER @ $(git rev-parse --short HEAD) -> $IPA_NAME"
       - uses: actions/upload-artifact@v4
         with:
-          name: ChameleonUltra-unsigned
-          path: ChameleonUltra-unsigned.ipa
+          name: ${{ env.IPA_NAME }}
+          path: ${{ env.IPA_NAME }}
