@@ -2,9 +2,10 @@ import ChameleonKit
 import SwiftUI
 
 // Scan a real MIFARE Classic card, recover its keys from a dictionary, dump it sector by
-// sector, and write the dump straight into a slot's emulator memory — the thing the app
-// couldn't do end-to-end before: every piece (scan, key search, block read, block write)
-// existed, but nothing tied them together into "store this card in a slot".
+// sector, and write the dump into a slot's emulator memory, or onto a real blank/magic
+// tag — the thing the app couldn't do end-to-end before: every piece (scan, key search,
+// block read, block write, gen1a backdoor) existed, but nothing tied them together into
+// "store this card" (in a slot, or on another physical tag).
 struct CloneMfcView: View {
     @EnvironmentObject var model: AppModel
     @State private var tag: HF14ATag?
@@ -17,6 +18,8 @@ struct CloneMfcView: View {
     @State private var incompleteSectors: [Int] = []
     @State private var status = ""
     @State private var busy = false
+    @State private var blankMode = 0          // 0 = gen1a, 1 = keyed
+    @State private var blankWriteAccess = false
 
     private var mfcTypes: [UInt16] { TagType.hf.filter { mf1Blocks($0) > 0 } }
 
@@ -114,6 +117,40 @@ struct CloneMfcView: View {
                             try await model.client.setReaderMode(false)
                             try await model.refresh()
                             status = "Slot \(targetSlot + 1) now emulates this card"
+                        }
+                    }
+                }
+            }
+
+            if let tag, !dump.isEmpty {
+                Section("5. Write onto a blank/magic tag") {
+                    Picker("Method", selection: $blankMode) {
+                        Text("Gen1a backdoor").tag(0)
+                        Text("Keyed (normal write)").tag(1)
+                    }.pickerStyle(.segmented)
+                    if blankMode == 0 {
+                        Text("Rewrites every block, block 0 included — works on a Gen1a magic card only, no keys needed.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Toggle("Write original access bytes too", isOn: $blankWriteAccess)
+                        Text("Off (default) forces each trailer's ACL to ff0780 so the tag stays writable. On writes the recovered ACL back verbatim — could brick the sector if it's wrong.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    PrimaryActionButton(title: blankMode == 0 ? "Write to Gen1a Tag" : "Write to Tag (Keyed)",
+                                         systemImage: "square.and.arrow.up.on.square", tint: Phreak.violet, disabled: busy) {
+                        status = "Writing…"; busy = true
+                        model.run {
+                            defer { busy = false }
+                            if blankMode == 0 {
+                                try await model.client.gen1aWriteDump(dump)
+                            } else {
+                                let sectors = mf1SectorCount(type)
+                                let keyA = (0..<sectors).map { found[$0]?.a }
+                                let keyB = (0..<sectors).map { found[$0]?.b }
+                                try await model.client.writeKeyedDump(dump, keyA: keyA, keyB: keyB, writeAccess: blankWriteAccess)
+                            }
+                            try await model.client.setReaderMode(false)
+                            status = "Written to the tag on the antenna"
                         }
                     }
                 }
