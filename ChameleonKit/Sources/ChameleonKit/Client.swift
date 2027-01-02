@@ -66,6 +66,19 @@ public final class Client {
 
     public func send(_ cmd: Cmd, _ data: Data = Data(), timeout: Double = 5,
                      ok: Set<UInt16> = [Status.success]) async throws -> Frame {
+        let reply = try await transact(cmd, data, timeout: timeout)
+        guard ok.contains(reply.status) else { throw ClientError.status(reply.status) }
+        return reply
+    }
+
+    /// Like send(), but returns the reply whatever its status. For the
+    /// scripting bridge and raw tooling, where the caller inspects
+    /// frame.status itself (e.g. HF ops reply 0x00, not 0x68).
+    public func sendAnyStatus(_ cmd: Cmd, _ data: Data = Data(), timeout: Double = 5) async throws -> Frame {
+        try await transact(cmd, data, timeout: timeout)
+    }
+
+    private func transact(_ cmd: Cmd, _ data: Data, timeout: Double) async throws -> Frame {
         await acquire()
         defer { release() }
         guard let transport else { throw ClientError.notConnected }
@@ -83,7 +96,6 @@ public final class Client {
             }
             transport.write(Frame(command: cmd.rawValue, data: data).encoded)
         }
-        guard ok.contains(reply.status) else { throw ClientError.status(reply.status) }
         return reply
     }
 

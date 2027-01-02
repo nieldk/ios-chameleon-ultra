@@ -16,6 +16,7 @@ final class AppModel: ObservableObject {
     /// until the user actually disarms it, not until the view happens to
     /// disappear.
     lazy var gdbSession = GdbRspSession(client: client)
+    lazy var scriptEngine = ScriptEngine(client: client)
 
     @Published var connected = false
     @Published var name = ""

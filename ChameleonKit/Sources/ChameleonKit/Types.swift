@@ -1,7 +1,7 @@
 import Foundation
 
 // values from chameleon_enum.py
-public enum Cmd: UInt16 {
+public enum Cmd: UInt16, CaseIterable {
     case getAppVersion = 1000, changeDeviceMode = 1001, getDeviceMode = 1002
     case setActiveSlot = 1003, setSlotTagType = 1004, setSlotDataDefault = 1005
     case setSlotEnable = 1006, setSlotTagNick = 1007, slotDataConfigSave = 1009

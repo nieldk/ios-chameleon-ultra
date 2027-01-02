@@ -53,7 +53,17 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(active, 5)
     }
 
-    func testTimeout() async {
+    func testSendAnyStatusReturnsFrameRegardlessOfStatus() async throws {
+        let c = Client(); c.attach(DemoTransport())
+        // getAppVersion replies with status success; sendAnyStatus returns it
+        let f = try await c.sendAnyStatus(.getAppVersion)
+        XCTAssertEqual(f.data, Data([2, 0]))
+        // Cmd is CaseIterable (used by the scripting name map)
+        XCTAssertTrue(Cmd.allCases.contains(.hf14aScan))
+        XCTAssertGreaterThan(Cmd.allCases.count, 20)
+    }
+
+    func testTimeout() async {    func testTimeout() async {
         final class Silent: Transport {
             var onReceive: ((Data) -> Void)?
             func write(_ data: Data) {}

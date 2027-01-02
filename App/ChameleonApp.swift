@@ -155,6 +155,9 @@ struct DeviceView: View {
                     NavigationLink { GdbGatewayView(session: model.gdbSession) } label: {
                         GridTileLabel(title: "GDB Gateway", systemImage: "ladybug", tint: Phreak.violet)
                     }
+                    NavigationLink { ScriptView(engine: model.scriptEngine) } label: {
+                        GridTileLabel(title: "Scripting", systemImage: "curlybraces", tint: Phreak.cyan)
+                    }
                     GridTile(title: "Disconnect", systemImage: "xmark.circle", tint: Phreak.red) {
                         model.disconnect()
                     }
